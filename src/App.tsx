@@ -25,8 +25,12 @@ function AppShell() {
 
   return (
     <>
+      <a className="skip-link" href={`#${PAGE_PANEL_ID}`}>
+        Skip to main content
+      </a>
       <Nav activePage={activePage} onChange={setActivePage} />
-      <main id={PAGE_PANEL_ID} role="tabpanel" aria-labelledby={tabId(activePage)}>
+      {/* tabIndex -1 lets the skip link (and scripts) move focus here. */}
+      <main id={PAGE_PANEL_ID} role="tabpanel" aria-labelledby={tabId(activePage)} tabIndex={-1}>
         {error ? (
           <LoadError message={error} onRetry={() => void reload()} />
         ) : (

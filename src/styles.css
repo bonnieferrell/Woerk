@@ -29,9 +29,43 @@ body {
   position: absolute;
   width: 1px;
   height: 1px;
+  padding: 0;
+  margin: -1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+  border: 0;
+}
+
+/* A clearly visible focus indicator for keyboard users only. */
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Rows sit flush against each other; draw their ring inside the row. */
+.ticket-row:focus-visible {
+  outline-offset: -3px;
+}
+
+main:focus {
+  outline: none;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -10rem;
+  z-index: 30;
+  padding: 0.5rem 1rem;
+  background: var(--color-surface);
+  color: var(--color-accent);
+  border: 2px solid var(--color-accent);
+  border-radius: var(--radius);
+}
+
+.skip-link:focus {
+  top: 0.5rem;
 }
 
 .app-nav {
@@ -200,6 +234,7 @@ textarea {
 .modal-overlay {
   position: fixed;
   inset: 0;
+  z-index: 10;
   background: rgba(0, 0, 0, 0.4);
   display: flex;
   align-items: center;
@@ -289,6 +324,7 @@ textarea {
 
 .toast-container {
   position: fixed;
+  z-index: 20;
   bottom: 1rem;
   right: 1rem;
   display: flex;
