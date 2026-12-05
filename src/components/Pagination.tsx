@@ -9,21 +9,13 @@ export function Pagination({ page, pageCount, onPageChange }: PaginationProps) {
 
   return (
     <nav aria-label="Pagination" className="pagination">
-      <button
-        type="button"
-        onClick={() => onPageChange(page - 1)}
-        disabled={page <= 1}
-      >
+      <button type="button" onClick={() => onPageChange(page - 1)} disabled={page <= 1}>
         Previous
       </button>
       <span aria-live="polite">
         Page {page} of {pageCount}
       </span>
-      <button
-        type="button"
-        onClick={() => onPageChange(page + 1)}
-        disabled={page >= pageCount}
-      >
+      <button type="button" onClick={() => onPageChange(page + 1)} disabled={page >= pageCount}>
         Next
       </button>
     </nav>

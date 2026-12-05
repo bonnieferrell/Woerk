@@ -12,7 +12,13 @@ interface TicketRowProps {
   onOpen: (id: string) => void;
 }
 
-export function TicketRow({ ticket, isSelected, isActive, onToggleSelect, onOpen }: TicketRowProps) {
+export function TicketRow({
+  ticket,
+  isSelected,
+  isActive,
+  onToggleSelect,
+  onOpen,
+}: TicketRowProps) {
   function handleKeyDown(event: KeyboardEvent<HTMLTableRowElement>) {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();

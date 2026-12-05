@@ -20,8 +20,28 @@ function pick<T>(arr: readonly T[]): T {
   return arr[Math.floor(rand() * arr.length)];
 }
 
-const FIRST_NAMES = ["Amara", "Kevin", "Lucy", "Brian", "Naomi", "Tom", "Grace", "Peter", "Faith", "Dennis"];
-const LAST_NAMES = ["Otieno", "Mwangi", "Kariuki", "Achieng", "Njoroge", "Wanjiru", "Kimani", "Adhiambo"];
+const FIRST_NAMES = [
+  "Amara",
+  "Kevin",
+  "Lucy",
+  "Brian",
+  "Naomi",
+  "Tom",
+  "Grace",
+  "Peter",
+  "Faith",
+  "Dennis",
+];
+const LAST_NAMES = [
+  "Otieno",
+  "Mwangi",
+  "Kariuki",
+  "Achieng",
+  "Njoroge",
+  "Wanjiru",
+  "Kimani",
+  "Adhiambo",
+];
 const PRODUCTS = [
   { sku: "SKU-1001", name: "Wireless Mouse", price: 18.5 },
   { sku: "SKU-1002", name: "Mechanical Keyboard", price: 64.0 },

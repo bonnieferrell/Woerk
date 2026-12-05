@@ -20,7 +20,13 @@ function makeTicket(overrides: Partial<Ticket>): Ticket {
 describe("filterTickets", () => {
   const tickets: Ticket[] = [
     makeTicket({ id: "TCK-1", subject: "Order missing", status: "open", priority: "high" }),
-    makeTicket({ id: "TCK-2", subject: "Refund request", status: "resolved", priority: "low", assignee: "Amara" }),
+    makeTicket({
+      id: "TCK-2",
+      subject: "Refund request",
+      status: "resolved",
+      priority: "low",
+      assignee: "Amara",
+    }),
     makeTicket({ id: "TCK-3", subject: "Damaged item", status: "open", priority: "urgent" }),
   ];
 

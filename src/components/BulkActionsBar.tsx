@@ -6,7 +6,11 @@ interface BulkActionsBarProps {
   onClearSelection: () => void;
 }
 
-export function BulkActionsBar({ selectedCount, onApplyStatus, onClearSelection }: BulkActionsBarProps) {
+export function BulkActionsBar({
+  selectedCount,
+  onApplyStatus,
+  onClearSelection,
+}: BulkActionsBarProps) {
   if (selectedCount === 0) return null;
 
   return (

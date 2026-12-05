@@ -32,8 +32,9 @@ export function DashboardSummary() {
 
   const urgentOpenCount = useMemo(
     () =>
-      tickets.filter((t) => t.priority === "urgent" && t.status !== "resolved" && t.status !== "closed")
-        .length,
+      tickets.filter(
+        (t) => t.priority === "urgent" && t.status !== "resolved" && t.status !== "closed"
+      ).length,
     [tickets]
   );
 

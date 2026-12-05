@@ -42,9 +42,7 @@ export function Modal({ title, isOpen, onClose, children }: ModalProps) {
       }
       if (event.key !== "Tab" || !dialogNode) return;
 
-      const focusableEls = Array.from(
-        dialogNode.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-      );
+      const focusableEls = Array.from(dialogNode.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
       if (focusableEls.length === 0) return;
 
       const first = focusableEls[0];

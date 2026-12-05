@@ -26,9 +26,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }, TOAST_DURATION_MS);
   }, []);
 
-  return (
-    <ToastContext.Provider value={{ toasts, showToast }}>{children}</ToastContext.Provider>
-  );
+  return <ToastContext.Provider value={{ toasts, showToast }}>{children}</ToastContext.Provider>;
 }
 
 export function useToast(): ToastValue {

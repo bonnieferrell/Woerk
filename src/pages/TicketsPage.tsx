@@ -38,10 +38,7 @@ export function TicketsPage() {
 
   const pageCount = Math.max(1, Math.ceil(filteredTickets.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
-  const visibleTickets = filteredTickets.slice(
-    (safePage - 1) * PAGE_SIZE,
-    safePage * PAGE_SIZE
-  );
+  const visibleTickets = filteredTickets.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
   const visibleIds = visibleTickets.map((t) => t.id);
 
   const activeTicket = tickets.find((t) => t.id === activeTicketId) ?? null;
