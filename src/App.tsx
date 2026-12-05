@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { AppDataProvider } from "./context/AppDataContext";
+import { AppDataProvider, useAppData } from "./context/AppDataContext";
 import { ToastProvider } from "./context/ToastContext";
 import { Nav, PAGE_PANEL_ID, tabId, type PageKey } from "./components/Nav";
+import { LoadError } from "./components/LoadError";
 import { ToastContainer } from "./components/ToastContainer";
 import { DashboardPage } from "./pages/DashboardPage";
 import { TicketsPage } from "./pages/TicketsPage";
@@ -18,17 +19,30 @@ function ActivePage({ page }: { page: PageKey }) {
   }
 }
 
-export default function App() {
+function AppShell() {
   const [activePage, setActivePage] = useState<PageKey>("dashboard");
+  const { error, reload } = useAppData();
 
+  return (
+    <>
+      <Nav activePage={activePage} onChange={setActivePage} />
+      <main id={PAGE_PANEL_ID} role="tabpanel" aria-labelledby={tabId(activePage)}>
+        {error ? (
+          <LoadError message={error} onRetry={() => void reload()} />
+        ) : (
+          <ActivePage page={activePage} />
+        )}
+      </main>
+      <ToastContainer />
+    </>
+  );
+}
+
+export default function App() {
   return (
     <AppDataProvider>
       <ToastProvider>
-        <Nav activePage={activePage} onChange={setActivePage} />
-        <main id={PAGE_PANEL_ID} role="tabpanel" aria-labelledby={tabId(activePage)}>
-          <ActivePage page={activePage} />
-        </main>
-        <ToastContainer />
+        <AppShell />
       </ToastProvider>
     </AppDataProvider>
   );

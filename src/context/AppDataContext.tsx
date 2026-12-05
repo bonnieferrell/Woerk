@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -28,6 +29,8 @@ interface AppDataValue {
   createOrder: (input: NewOrderInput) => Promise<Order>;
   updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
   getOrderById: (orderId: string | null) => Order | undefined;
+  /** Re-fetches tickets and orders, e.g. after a failed initial load. */
+  reload: () => Promise<void>;
 }
 
 const AppDataContext = createContext<AppDataValue | null>(null);
@@ -38,38 +41,44 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  // Each load gets a sequence number; only the latest one may write state.
+  // This replaces the per-effect "cancelled" flag so that a manual retry
+  // and an unmount both invalidate any request still in flight.
+  const latestLoad = useRef(0);
 
-    async function load() {
-      setIsLoading(true);
-      setError(null);
-      try {
-        // Independent resources are fetched together, not one after the
-        // other -- there's no reason the ticket list should wait on the
-        // order list to resolve first.
-        const [fetchedOrders, fetchedTickets] = await Promise.all([
-          api.fetchOrders(),
-          api.fetchTickets(),
-        ]);
-        if (!cancelled) {
-          setOrders(fetchedOrders);
-          setTickets(fetchedTickets);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load data");
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false);
+  const reload = useCallback(async () => {
+    const loadId = ++latestLoad.current;
+    setIsLoading(true);
+    setError(null);
+    try {
+      // Independent resources are fetched together, not one after the
+      // other -- there's no reason the ticket list should wait on the
+      // order list to resolve first.
+      const [fetchedOrders, fetchedTickets] = await Promise.all([
+        api.fetchOrders(),
+        api.fetchTickets(),
+      ]);
+      if (loadId === latestLoad.current) {
+        setOrders(fetchedOrders);
+        setTickets(fetchedTickets);
       }
+    } catch (err) {
+      if (loadId === latestLoad.current) {
+        setError(err instanceof Error ? err.message : "Failed to load data");
+      }
+    } finally {
+      if (loadId === latestLoad.current) setIsLoading(false);
     }
-
-    load();
-    return () => {
-      cancelled = true;
-    };
   }, []);
+
+  useEffect(() => {
+    void reload();
+    const loads = latestLoad;
+    return () => {
+      // Invalidate whatever is still in flight.
+      loads.current += 1;
+    };
+  }, [reload]);
 
   const createTicket = useCallback(async (input: NewTicketInput) => {
     const created = await api.createTicket(input);
@@ -119,6 +128,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       createOrder,
       updateOrderStatus,
       getOrderById,
+      reload,
     }),
     [
       tickets,
@@ -131,6 +141,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       createOrder,
       updateOrderStatus,
       getOrderById,
+      reload,
     ]
   );
 

@@ -306,3 +306,10 @@ textarea {
 .toast--error {
   background: var(--color-danger);
 }
+
+.load-error {
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  padding: 1rem 1.5rem;
+}
