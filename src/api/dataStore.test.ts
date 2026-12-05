@@ -227,4 +227,11 @@ describe("dataStore", () => {
     await expect(updateTicketStatus(before[0].id, "closed")).rejects.toThrow("Server unavailable");
     expect((await fetchTickets())[0].status).toBe(before[0].status);
   });
+
+  it("can fail several consecutive requests", async () => {
+    __failNextRequestForTests("Down", 2);
+    await expect(fetchTickets()).rejects.toThrow("Down");
+    await expect(fetchOrders()).rejects.toThrow("Down");
+    expect(await fetchTickets()).toHaveLength(5);
+  });
 });

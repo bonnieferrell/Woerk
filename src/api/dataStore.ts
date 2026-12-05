@@ -57,12 +57,13 @@ const LATENCY_MS = 10;
 
 // Test-only failure injection: lets tests exercise the UI's error paths
 // (a real API can always fail) without mocking modules.
-let injectedFailure: string | null = null;
+let injectedFailure: { message: string; remaining: number } | null = null;
 
 function throwIfFailureInjected(): void {
   if (injectedFailure !== null) {
-    const message = injectedFailure;
-    injectedFailure = null;
+    const { message } = injectedFailure;
+    injectedFailure.remaining -= 1;
+    if (injectedFailure.remaining <= 0) injectedFailure = null;
     throw new Error(message);
   }
 }
@@ -181,8 +182,8 @@ export function __resetStoreForTests(orderCount = 24, ticketCount = 40): void {
   injectedFailure = null;
 }
 
-// Exposed for tests only: the next store call rejects with this message
-// before doing anything, then behaviour returns to normal.
-export function __failNextRequestForTests(message = "Simulated network failure"): void {
-  injectedFailure = message;
+// Exposed for tests only: the next `times` store calls reject with this
+// message before doing anything, then behaviour returns to normal.
+export function __failNextRequestForTests(message = "Simulated network failure", times = 1): void {
+  injectedFailure = { message, remaining: times };
 }
