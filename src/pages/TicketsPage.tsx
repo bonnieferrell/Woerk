@@ -13,6 +13,7 @@ import { TicketForm } from "../components/TicketForm";
 import { Pagination } from "../components/Pagination";
 import type { TicketStatus } from "../types";
 import { TICKET_STATUS_LABELS } from "../utils/labels";
+import { errorMessage } from "../utils/errorMessage";
 
 const PAGE_SIZE = 8;
 
@@ -26,6 +27,7 @@ export function TicketsPage() {
   const [page, setPage] = useState(1);
   const [activeTicketId, setActiveTicketId] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isBulkUpdating, setIsBulkUpdating] = useState(false);
 
   const selection = useSelection<string>();
 
@@ -58,15 +60,27 @@ export function TicketsPage() {
   }
 
   async function handleStatusChange(ticketId: string, status: TicketStatus) {
-    await updateTicketStatus(ticketId, status);
-    showToast(`Ticket ${ticketId} marked ${TICKET_STATUS_LABELS[status].toLowerCase()}.`);
+    try {
+      await updateTicketStatus(ticketId, status);
+      showToast(`Ticket ${ticketId} marked ${TICKET_STATUS_LABELS[status].toLowerCase()}.`);
+    } catch (error) {
+      showToast(`Could not update ticket ${ticketId}: ${errorMessage(error)}`, "error");
+    }
   }
 
   async function handleBulkStatus(status: TicketStatus) {
     const ids = Array.from(selection.selectedIds);
-    await bulkUpdateTicketStatus(ids, status);
-    showToast(`${ids.length} ticket(s) marked ${TICKET_STATUS_LABELS[status].toLowerCase()}.`);
-    selection.clear();
+    setIsBulkUpdating(true);
+    try {
+      await bulkUpdateTicketStatus(ids, status);
+      showToast(`${ids.length} ticket(s) marked ${TICKET_STATUS_LABELS[status].toLowerCase()}.`);
+      selection.clear();
+    } catch (error) {
+      // Keep the selection so the user can simply try again.
+      showToast(`Could not update ${ids.length} ticket(s): ${errorMessage(error)}`, "error");
+    } finally {
+      setIsBulkUpdating(false);
+    }
   }
 
   async function handleCreateTicket(input: Parameters<typeof createTicket>[0]) {
@@ -96,6 +110,7 @@ export function TicketsPage() {
           selectedCount={selection.count}
           onApplyStatus={handleBulkStatus}
           onClearSelection={selection.clear}
+          isBusy={isBulkUpdating}
         />
 
         <TicketTable

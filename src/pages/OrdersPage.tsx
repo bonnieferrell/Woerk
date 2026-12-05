@@ -7,6 +7,7 @@ import { Modal } from "../components/Modal";
 import { OrderForm } from "../components/OrderForm";
 import type { OrderStatus } from "../types";
 import { ORDER_STATUS_LABELS } from "../utils/labels";
+import { errorMessage } from "../utils/errorMessage";
 
 export function OrdersPage() {
   const { orders, isLoading, updateOrderStatus, createOrder } = useAppData();
@@ -18,8 +19,12 @@ export function OrdersPage() {
   const activeOrder = orders.find((o) => o.id === activeOrderId) ?? null;
 
   async function handleStatusChange(orderId: string, status: OrderStatus) {
-    await updateOrderStatus(orderId, status);
-    showToast(`Order ${orderId} marked ${ORDER_STATUS_LABELS[status].toLowerCase()}.`);
+    try {
+      await updateOrderStatus(orderId, status);
+      showToast(`Order ${orderId} marked ${ORDER_STATUS_LABELS[status].toLowerCase()}.`);
+    } catch (error) {
+      showToast(`Could not update order ${orderId}: ${errorMessage(error)}`, "error");
+    }
   }
 
   async function handleCreateOrder(input: Parameters<typeof createOrder>[0]) {

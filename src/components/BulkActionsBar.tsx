@@ -5,29 +5,34 @@ interface BulkActionsBarProps {
   selectedCount: number;
   onApplyStatus: (status: TicketStatus) => void;
   onClearSelection: () => void;
+  /** True while a bulk update is in flight; the controls are disabled. */
+  isBusy?: boolean;
 }
 
 export function BulkActionsBar({
   selectedCount,
   onApplyStatus,
   onClearSelection,
+  isBusy = false,
 }: BulkActionsBarProps) {
   if (selectedCount === 0) return null;
 
   return (
-    <div className="bulk-actions-bar" role="region" aria-label="Bulk actions">
-      <span aria-live="polite">{selectedCount} selected</span>
+    <div className="bulk-actions-bar" role="region" aria-label="Bulk actions" aria-busy={isBusy}>
+      <span aria-live="polite">
+        {selectedCount} selected{isBusy ? " (updating\u2026)" : ""}
+      </span>
 
       <div className="field field--inline">
         <label htmlFor="bulk-status">Set status</label>
         <select
           id="bulk-status"
-          defaultValue=""
+          // Controlled and always "": choosing a status is an action, not a
+          // setting, so the select snaps back to its prompt afterwards.
+          value=""
+          disabled={isBusy}
           onChange={(e) => {
-            if (e.target.value) {
-              onApplyStatus(e.target.value as TicketStatus);
-              e.target.value = "";
-            }
+            if (e.target.value) onApplyStatus(e.target.value as TicketStatus);
           }}
         >
           <option value="" disabled>
@@ -41,7 +46,7 @@ export function BulkActionsBar({
         </select>
       </div>
 
-      <button type="button" onClick={onClearSelection}>
+      <button type="button" onClick={onClearSelection} disabled={isBusy}>
         Clear selection
       </button>
     </div>

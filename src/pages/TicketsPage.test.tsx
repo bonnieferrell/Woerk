@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TicketsPage } from "./TicketsPage";
 import { renderWithProviders } from "../test/testUtils";
-import { __resetStoreForTests } from "../api/dataStore";
+import { __failNextRequestForTests, __resetStoreForTests } from "../api/dataStore";
 
 describe("TicketsPage", () => {
   beforeEach(() => {
@@ -79,5 +79,42 @@ describe("TicketsPage", () => {
       expect(within(updatedRows[0]).getByText("Closed")).toBeInTheDocument();
       expect(within(updatedRows[1]).getByText("Closed")).toBeInTheDocument();
     });
+  });
+
+  it("reports a failed bulk update and keeps the selection for a retry", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TicketsPage />);
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    const rows = screen.getAllByRole("row").slice(1);
+    await user.click(within(rows[0]).getByRole("checkbox"));
+
+    __failNextRequestForTests("Server unavailable");
+    await user.selectOptions(screen.getByLabelText("Set status"), "closed");
+
+    expect(
+      await screen.findByText(/Could not update 1 ticket\(s\): Server unavailable/)
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+    expect(within(rows[0]).getByRole("checkbox")).toBeChecked();
+  });
+
+  it("reports a failed single status change without changing the ticket", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TicketsPage />);
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    await user.click(screen.getAllByRole("row")[1]);
+    const select = screen.getByLabelText("Status", { selector: "#ticket-status-select" });
+    const before = (select as HTMLSelectElement).value;
+    const next = before === "closed" ? "open" : "closed";
+
+    __failNextRequestForTests("Server unavailable");
+    await user.selectOptions(select, next);
+
+    expect(
+      await screen.findByText(/Could not update ticket TCK-\d+: Server unavailable/)
+    ).toBeInTheDocument();
+    expect(select).toHaveValue(before);
   });
 });
