@@ -1,7 +1,7 @@
-import type { KeyboardEvent } from "react";
 import { formatRelativeTime } from "../utils/formatDate";
 import { PriorityBadge } from "./PriorityBadge";
 import { StatusBadge } from "./StatusBadge";
+import { activateRowOnKey } from "../utils/rowActivation";
 import type { Ticket } from "../types";
 
 interface TicketRowProps {
@@ -19,20 +19,13 @@ export function TicketRow({
   onToggleSelect,
   onOpen,
 }: TicketRowProps) {
-  function handleKeyDown(event: KeyboardEvent<HTMLTableRowElement>) {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onOpen(ticket.id);
-    }
-  }
-
   return (
     <tr
       className={isActive ? "ticket-row ticket-row--active" : "ticket-row"}
-      aria-selected={isActive}
+      aria-current={isActive ? "true" : undefined}
       tabIndex={0}
       onClick={() => onOpen(ticket.id)}
-      onKeyDown={handleKeyDown}
+      onKeyDown={(e) => activateRowOnKey(e, () => onOpen(ticket.id))}
     >
       <td onClick={(e) => e.stopPropagation()}>
         <input

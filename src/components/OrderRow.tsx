@@ -1,7 +1,7 @@
-import type { KeyboardEvent } from "react";
 import { formatCurrency } from "../utils/formatCurrency";
 import { formatDate } from "../utils/formatDate";
 import { StatusBadge } from "./StatusBadge";
+import { activateRowOnKey } from "../utils/rowActivation";
 import type { Order } from "../types";
 
 interface OrderRowProps {
@@ -11,20 +11,13 @@ interface OrderRowProps {
 }
 
 export function OrderRow({ order, isActive, onOpen }: OrderRowProps) {
-  function handleKeyDown(event: KeyboardEvent<HTMLTableRowElement>) {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onOpen(order.id);
-    }
-  }
-
   return (
     <tr
       className={isActive ? "ticket-row ticket-row--active" : "ticket-row"}
-      aria-selected={isActive}
+      aria-current={isActive ? "true" : undefined}
       tabIndex={0}
       onClick={() => onOpen(order.id)}
-      onKeyDown={handleKeyDown}
+      onKeyDown={(e) => activateRowOnKey(e, () => onOpen(order.id))}
     >
       <td>{order.id}</td>
       <td>{order.customerName}</td>
