@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
 interface ModalProps {
   title: string;
@@ -7,13 +7,34 @@ interface ModalProps {
   children: ReactNode;
 }
 
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
+// Disabled controls and hidden inputs cannot take focus, so including them
+// would make the Tab trap jump to an element that silently refuses focus.
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "textarea:not([disabled])",
+  'input:not([disabled]):not([type="hidden"])',
+  "select:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])',
+].join(", ");
 
 export function Modal({ title, isOpen, onClose, children }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+
+  // Parents usually pass an inline arrow (onClose={() => setOpen(false)}), a
+  // new function on every render. Reading it through a ref keeps the focus
+  // effect below keyed on isOpen alone. When onClose was an effect
+  // dependency, any parent re-render while the dialog was open (a toast
+  // appearing or expiring, for example) re-ran the effect: focus was
+  // restored to the trigger and then forced back onto the first field,
+  // yanking it away from whatever the user was typing in.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -37,7 +58,7 @@ export function Modal({ title, isOpen, onClose, children }: ModalProps) {
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== "Tab" || !dialogNode) return;
@@ -62,7 +83,7 @@ export function Modal({ title, isOpen, onClose, children }: ModalProps) {
       document.removeEventListener("keydown", handleKeyDown);
       previouslyFocusedRef.current?.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -73,11 +94,11 @@ export function Modal({ title, isOpen, onClose, children }: ModalProps) {
         className="modal"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="modal-title"
+        aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <h2 id="modal-title">{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           <button type="button" aria-label="Close dialog" onClick={onClose}>
             ✕
           </button>

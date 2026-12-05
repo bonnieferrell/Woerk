@@ -53,6 +53,41 @@ describe("Modal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps focus where it is when the parent re-renders with a new onClose", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Harness onClose={() => {}} />);
+
+    await user.click(screen.getByRole("button", { name: "Second" }));
+    expect(screen.getByRole("button", { name: "Second" })).toHaveFocus();
+
+    // Parents typically pass an inline arrow, i.e. a new function each render.
+    rerender(<Harness onClose={() => {}} />);
+    expect(screen.getByRole("button", { name: "Second" })).toHaveFocus();
+  });
+
+  it("calls the latest onClose after the parent re-renders", async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const user = userEvent.setup();
+    const { rerender } = render(<Harness onClose={first} />);
+
+    rerender(<Harness onClose={second} />);
+    await user.keyboard("{Escape}");
+
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips disabled controls when moving focus into the dialog", () => {
+    render(
+      <Modal title="Disabled first" isOpen onClose={() => {}}>
+        <input aria-label="Disabled field" disabled />
+        <input aria-label="Enabled field" />
+      </Modal>
+    );
+    expect(screen.getByLabelText("Enabled field")).toHaveFocus();
+  });
+
   it("restores focus to the trigger element when the modal closes", async () => {
     const user = userEvent.setup();
     render(<ToggleHarness />);
