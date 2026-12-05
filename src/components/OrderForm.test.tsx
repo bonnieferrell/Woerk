@@ -57,4 +57,31 @@ describe("OrderForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Server unavailable");
     expect(screen.getByRole("button", { name: "Create order" })).toBeEnabled();
   });
+
+  it("does not treat an empty price as a free item", async () => {
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    render(<OrderForm onSubmit={onSubmit} onCancel={vi.fn()} />);
+
+    await fillValidOrder(user);
+    await user.clear(screen.getByLabelText("Price (USD)"));
+    await user.click(screen.getByRole("button", { name: "Create order" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Price must be a number/);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("rejects a fractional quantity", async () => {
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    render(<OrderForm onSubmit={onSubmit} onCancel={vi.fn()} />);
+
+    await fillValidOrder(user);
+    await user.clear(screen.getByLabelText("Quantity"));
+    await user.type(screen.getByLabelText("Quantity"), "1.5");
+    await user.click(screen.getByRole("button", { name: "Create order" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/whole number/);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });

@@ -3,6 +3,7 @@ import { PRIORITIES, type NewTicketInput, type Priority } from "../types";
 import { useAppData } from "../context/AppDataContext";
 import { PRIORITY_LABELS } from "../utils/labels";
 import { errorMessage } from "../utils/errorMessage";
+import { LIMITS, validateNewTicket } from "../utils/validation";
 
 interface TicketFormProps {
   /** May return a promise; the form waits for it and shows any rejection. */
@@ -25,26 +26,25 @@ export function TicketForm({ onSubmit, onCancel }: TicketFormProps) {
     event.preventDefault();
     if (isSubmitting) return;
 
-    if (subject.trim().length === 0) {
-      setError("Subject is required.");
-      return;
-    }
-    if (description.trim().length === 0) {
-      setError("Description is required.");
+    const input: NewTicketInput = {
+      subject: subject.trim(),
+      description: description.trim(),
+      status: "open",
+      priority,
+      assignee: null,
+      linkedOrderId: linkedOrderId || null,
+    };
+    // Same rules the store enforces, so the form never sends what will be rejected.
+    const problem = validateNewTicket(input);
+    if (problem) {
+      setError(problem);
       return;
     }
 
     setError(null);
     setIsSubmitting(true);
     try {
-      await onSubmit({
-        subject: subject.trim(),
-        description: description.trim(),
-        status: "open",
-        priority,
-        assignee: null,
-        linkedOrderId: linkedOrderId || null,
-      });
+      await onSubmit(input);
     } catch (submitError) {
       // Keep the dialog open with everything the user typed, and say why.
       setError(errorMessage(submitError, "Could not create the ticket."));
@@ -68,6 +68,7 @@ export function TicketForm({ onSubmit, onCancel }: TicketFormProps) {
           type="text"
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
+          maxLength={LIMITS.subjectMaxLength}
           required
         />
       </div>
@@ -78,6 +79,7 @@ export function TicketForm({ onSubmit, onCancel }: TicketFormProps) {
           id={`${formId}-description`}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
+          maxLength={LIMITS.descriptionMaxLength}
           required
           rows={4}
         />
