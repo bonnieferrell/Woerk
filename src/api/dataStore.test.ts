@@ -110,4 +110,30 @@ describe("dataStore", () => {
       orderIds.add(order.id);
     }
   });
+
+  it("does not let callers mutate store state through returned objects", async () => {
+    const [ticket] = await fetchTickets();
+    const originalStatus = ticket.status;
+    ticket.status = originalStatus === "closed" ? "open" : "closed";
+    expect((await fetchTickets())[0].status).toBe(originalStatus);
+
+    const [order] = await fetchOrders();
+    const originalQuantity = order.items[0].quantity;
+    order.items[0].quantity += 99;
+    expect((await fetchOrders())[0].items[0].quantity).toBe(originalQuantity);
+  });
+
+  it("does not keep a reference to the caller's input objects", async () => {
+    const items = [{ sku: "SKU-X", name: "Widget", quantity: 1, price: 5 }];
+    const created = await createOrder({
+      customerName: "Test Customer",
+      customerEmail: "test@example.com",
+      status: "pending",
+      total: 5,
+      items,
+    });
+    items[0].quantity = 50;
+    const stored = (await fetchOrders()).find((o) => o.id === created.id);
+    expect(stored?.items[0].quantity).toBe(1);
+  });
 });

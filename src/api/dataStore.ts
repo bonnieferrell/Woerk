@@ -51,22 +51,33 @@ function delay<T>(value: T): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(value), LATENCY_MS));
 }
 
+// A real API serialises its responses, so callers can never reach into the
+// server's state. Copy on the way in and out to give the same guarantee.
+function cloneTicket(ticket: Ticket): Ticket {
+  return { ...ticket };
+}
+
+function cloneOrder(order: Order): Order {
+  return { ...order, items: order.items.map((item) => ({ ...item })) };
+}
+
 export async function fetchOrders(): Promise<Order[]> {
-  return delay([...orders]);
+  return delay(orders.map(cloneOrder));
 }
 
 export async function fetchTickets(): Promise<Ticket[]> {
-  return delay([...tickets]);
+  return delay(tickets.map(cloneTicket));
 }
 
 export async function createOrder(input: NewOrderInput): Promise<Order> {
   const order: Order = {
     ...input,
+    items: input.items.map((item) => ({ ...item })),
     id: `ORD-${nextOrderNumber++}`,
     createdAt: new Date().toISOString(),
   };
   orders = [order, ...orders];
-  return delay(order);
+  return delay(cloneOrder(order));
 }
 
 export async function updateOrderStatus(orderId: string, status: OrderStatus): Promise<Order> {
@@ -76,7 +87,7 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus): P
   }
   const updated = { ...existing, status };
   orders = orders.map((o) => (o.id === orderId ? updated : o));
-  return delay(updated);
+  return delay(cloneOrder(updated));
 }
 
 export async function createTicket(input: NewTicketInput): Promise<Ticket> {
@@ -88,7 +99,7 @@ export async function createTicket(input: NewTicketInput): Promise<Ticket> {
     updatedAt: now,
   };
   tickets = [ticket, ...tickets];
-  return delay(ticket);
+  return delay(cloneTicket(ticket));
 }
 
 export async function updateTicketStatus(ticketId: string, status: TicketStatus): Promise<Ticket> {
@@ -98,7 +109,7 @@ export async function updateTicketStatus(ticketId: string, status: TicketStatus)
   }
   const updated = { ...existing, status, updatedAt: new Date().toISOString() };
   tickets = tickets.map((t) => (t.id === ticketId ? updated : t));
-  return delay(updated);
+  return delay(cloneTicket(updated));
 }
 
 export async function bulkUpdateTicketStatus(
@@ -108,7 +119,7 @@ export async function bulkUpdateTicketStatus(
   const idSet = new Set(ticketIds);
   const now = new Date().toISOString();
   tickets = tickets.map((t) => (idSet.has(t.id) ? { ...t, status, updatedAt: now } : t));
-  return delay(tickets.filter((t) => idSet.has(t.id)));
+  return delay(tickets.filter((t) => idSet.has(t.id)).map(cloneTicket));
 }
 
 // Exposed for tests only, to reset module-level state between test files.
