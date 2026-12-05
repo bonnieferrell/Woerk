@@ -9,6 +9,35 @@ import type { Order, OrderStatus, Ticket, TicketStatus } from "../types";
 let orders: Order[] = generateMockOrders(24);
 let tickets: Ticket[] = generateMockTickets(40, orders);
 
+// Ids are allocated from a monotonically increasing sequence that starts
+// above the highest id already present. Deriving them from the current list
+// length plus a random offset (as before) could hand out an id that already
+// existed, which made React keys collide and status updates hit two records.
+function nextSequenceAfter(ids: string[], floor: number): number {
+  return (
+    ids.reduce((max, id) => {
+      const n = Number(id.slice(id.lastIndexOf("-") + 1));
+      return Number.isInteger(n) && n > max ? n : max;
+    }, floor - 1) + 1
+  );
+}
+
+let nextOrderNumber = 0;
+let nextTicketNumber = 0;
+
+function resetIdSequences(): void {
+  nextOrderNumber = nextSequenceAfter(
+    orders.map((o) => o.id),
+    1000
+  );
+  nextTicketNumber = nextSequenceAfter(
+    tickets.map((t) => t.id),
+    2000
+  );
+}
+
+resetIdSequences();
+
 const LATENCY_MS = 10;
 
 function delay<T>(value: T): Promise<T> {
@@ -26,7 +55,7 @@ export async function fetchTickets(): Promise<Ticket[]> {
 export async function createOrder(input: Omit<Order, "id" | "createdAt">): Promise<Order> {
   const order: Order = {
     ...input,
-    id: `ORD-${1000 + orders.length + Math.floor(Math.random() * 1000)}`,
+    id: `ORD-${nextOrderNumber++}`,
     createdAt: new Date().toISOString(),
   };
   orders = [order, ...orders];
@@ -49,7 +78,7 @@ export async function createTicket(
   const now = new Date().toISOString();
   const ticket: Ticket = {
     ...input,
-    id: `TCK-${2000 + tickets.length + Math.floor(Math.random() * 1000)}`,
+    id: `TCK-${nextTicketNumber++}`,
     createdAt: now,
     updatedAt: now,
   };
@@ -81,4 +110,5 @@ export async function bulkUpdateTicketStatus(
 export function __resetStoreForTests(orderCount = 24, ticketCount = 40): void {
   orders = generateMockOrders(orderCount);
   tickets = generateMockTickets(ticketCount, orders);
+  resetIdSequences();
 }

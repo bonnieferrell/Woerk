@@ -82,4 +82,32 @@ describe("dataStore", () => {
     const updated = await updateOrderStatus(order.id, "shipped");
     expect(updated.status).toBe("shipped");
   });
+
+  it("never reuses an id when many tickets and orders are created", async () => {
+    const ticketIds = new Set((await fetchTickets()).map((t) => t.id));
+    const orderIds = new Set((await fetchOrders()).map((o) => o.id));
+
+    for (let i = 0; i < 300; i++) {
+      const ticket = await createTicket({
+        subject: `Issue ${i}`,
+        description: "desc",
+        status: "open",
+        priority: "low",
+        assignee: null,
+        linkedOrderId: null,
+      });
+      expect(ticketIds.has(ticket.id)).toBe(false);
+      ticketIds.add(ticket.id);
+
+      const order = await createOrder({
+        customerName: `Customer ${i}`,
+        customerEmail: `c${i}@example.com`,
+        status: "pending",
+        total: 1,
+        items: [{ sku: `SKU-${i}`, name: "Widget", quantity: 1, price: 1 }],
+      });
+      expect(orderIds.has(order.id)).toBe(false);
+      orderIds.add(order.id);
+    }
+  });
 });
