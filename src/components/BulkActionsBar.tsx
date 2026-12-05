@@ -1,4 +1,5 @@
 import { TICKET_STATUSES, type TicketStatus } from "../types";
+import { TICKET_STATUS_LABELS } from "../utils/labels";
 
 interface BulkActionsBarProps {
   selectedCount: number;
@@ -34,7 +35,7 @@ export function BulkActionsBar({
           </option>
           {TICKET_STATUSES.map((status) => (
             <option key={status} value={status}>
-              {status.replace("_", " ")}
+              {TICKET_STATUS_LABELS[status]}
             </option>
           ))}
         </select>

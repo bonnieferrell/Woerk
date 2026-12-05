@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { PRIORITIES, type NewTicketInput, type Priority } from "../types";
 import { useAppData } from "../context/AppDataContext";
+import { PRIORITY_LABELS } from "../utils/labels";
 
 interface TicketFormProps {
   onSubmit: (input: NewTicketInput) => void;
@@ -79,7 +80,7 @@ export function TicketForm({ onSubmit, onCancel }: TicketFormProps) {
         >
           {PRIORITIES.map((p) => (
             <option key={p} value={p}>
-              {p}
+              {PRIORITY_LABELS[p]}
             </option>
           ))}
         </select>

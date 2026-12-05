@@ -1,4 +1,5 @@
 import { PRIORITIES, TICKET_STATUSES } from "../types";
+import { PRIORITY_LABELS, TICKET_STATUS_LABELS } from "../utils/labels";
 import type { TicketFilters } from "../utils/filterTickets";
 import { SearchInput } from "./SearchInput";
 
@@ -30,7 +31,7 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
           <option value="all">All statuses</option>
           {TICKET_STATUSES.map((status) => (
             <option key={status} value={status}>
-              {status.replace("_", " ")}
+              {TICKET_STATUS_LABELS[status]}
             </option>
           ))}
         </select>
@@ -48,7 +49,7 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
           <option value="all">All priorities</option>
           {PRIORITIES.map((priority) => (
             <option key={priority} value={priority}>
-              {priority}
+              {PRIORITY_LABELS[priority]}
             </option>
           ))}
         </select>

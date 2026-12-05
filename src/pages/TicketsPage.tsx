@@ -12,6 +12,7 @@ import { Modal } from "../components/Modal";
 import { TicketForm } from "../components/TicketForm";
 import { Pagination } from "../components/Pagination";
 import type { TicketStatus } from "../types";
+import { TICKET_STATUS_LABELS } from "../utils/labels";
 
 const PAGE_SIZE = 8;
 
@@ -58,13 +59,13 @@ export function TicketsPage() {
 
   async function handleStatusChange(ticketId: string, status: TicketStatus) {
     await updateTicketStatus(ticketId, status);
-    showToast(`Ticket ${ticketId} marked ${status.replace("_", " ")}.`);
+    showToast(`Ticket ${ticketId} marked ${TICKET_STATUS_LABELS[status].toLowerCase()}.`);
   }
 
   async function handleBulkStatus(status: TicketStatus) {
     const ids = Array.from(selection.selectedIds);
     await bulkUpdateTicketStatus(ids, status);
-    showToast(`${ids.length} ticket(s) marked ${status.replace("_", " ")}.`);
+    showToast(`${ids.length} ticket(s) marked ${TICKET_STATUS_LABELS[status].toLowerCase()}.`);
     selection.clear();
   }
 

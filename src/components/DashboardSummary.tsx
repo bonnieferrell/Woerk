@@ -1,14 +1,7 @@
 import { useMemo } from "react";
 import { useAppData } from "../context/AppDataContext";
-import type { TicketStatus } from "../types";
-
-const STATUS_LABEL: Record<TicketStatus, string> = {
-  open: "Open",
-  in_progress: "In progress",
-  waiting: "Waiting on customer",
-  resolved: "Resolved",
-  closed: "Closed",
-};
+import { TICKET_STATUSES, type TicketStatus } from "../types";
+import { TICKET_STATUS_LABELS } from "../utils/labels";
 
 export function DashboardSummary() {
   const { tickets, orders } = useAppData();
@@ -41,10 +34,10 @@ export function DashboardSummary() {
   return (
     <section aria-label="Summary">
       <div className="stat-grid">
-        {(Object.keys(STATUS_LABEL) as TicketStatus[]).map((status) => (
+        {TICKET_STATUSES.map((status) => (
           <div key={status} className="stat-card">
             <span className="stat-card__value">{countsByStatus[status]}</span>
-            <span className="stat-card__label">{STATUS_LABEL[status]}</span>
+            <span className="stat-card__label">{TICKET_STATUS_LABELS[status]}</span>
           </div>
         ))}
         <div className="stat-card stat-card--warning">

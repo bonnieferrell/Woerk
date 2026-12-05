@@ -6,6 +6,7 @@ import { OrderDetailPanel } from "../components/OrderDetailPanel";
 import { Modal } from "../components/Modal";
 import { OrderForm } from "../components/OrderForm";
 import type { OrderStatus } from "../types";
+import { ORDER_STATUS_LABELS } from "../utils/labels";
 
 export function OrdersPage() {
   const { orders, isLoading, updateOrderStatus, createOrder } = useAppData();
@@ -18,7 +19,7 @@ export function OrdersPage() {
 
   async function handleStatusChange(orderId: string, status: OrderStatus) {
     await updateOrderStatus(orderId, status);
-    showToast(`Order ${orderId} marked ${status}.`);
+    showToast(`Order ${orderId} marked ${ORDER_STATUS_LABELS[status].toLowerCase()}.`);
   }
 
   async function handleCreateOrder(input: Parameters<typeof createOrder>[0]) {

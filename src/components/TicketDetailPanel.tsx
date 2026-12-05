@@ -4,6 +4,7 @@ import { formatCurrency } from "../utils/formatCurrency";
 import { StatusBadge } from "./StatusBadge";
 import { PriorityBadge } from "./PriorityBadge";
 import { TICKET_STATUSES, type Ticket } from "../types";
+import { TICKET_STATUS_LABELS } from "../utils/labels";
 
 interface TicketDetailPanelProps {
   ticket: Ticket | null;
@@ -46,7 +47,7 @@ export function TicketDetailPanel({ ticket, onStatusChange }: TicketDetailPanelP
         >
           {TICKET_STATUSES.map((status) => (
             <option key={status} value={status}>
-              {status.replace("_", " ")}
+              {TICKET_STATUS_LABELS[status]}
             </option>
           ))}
         </select>

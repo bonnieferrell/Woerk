@@ -1,6 +1,7 @@
 import { ORDER_STATUSES, type Order } from "../types";
 import { formatCurrency } from "../utils/formatCurrency";
 import { formatDate } from "../utils/formatDate";
+import { ORDER_STATUS_LABELS } from "../utils/labels";
 import { StatusBadge } from "./StatusBadge";
 
 interface OrderDetailPanelProps {
@@ -35,7 +36,7 @@ export function OrderDetailPanel({ order, onStatusChange }: OrderDetailPanelProp
         >
           {ORDER_STATUSES.map((status) => (
             <option key={status} value={status}>
-              {status}
+              {ORDER_STATUS_LABELS[status]}
             </option>
           ))}
         </select>
