@@ -5,6 +5,8 @@ interface BulkActionsBarProps {
   selectedCount: number;
   onApplyStatus: (status: TicketStatus) => void;
   onClearSelection: () => void;
+  /** Selected tickets that the current filters hide; bulk updates include them. */
+  hiddenSelectedCount?: number;
   /** True while a bulk update is in flight; the controls are disabled. */
   isBusy?: boolean;
 }
@@ -13,6 +15,7 @@ export function BulkActionsBar({
   selectedCount,
   onApplyStatus,
   onClearSelection,
+  hiddenSelectedCount = 0,
   isBusy = false,
 }: BulkActionsBarProps) {
   if (selectedCount === 0) return null;
@@ -20,7 +23,9 @@ export function BulkActionsBar({
   return (
     <div className="bulk-actions-bar" role="region" aria-label="Bulk actions" aria-busy={isBusy}>
       <span aria-live="polite">
-        {selectedCount} selected{isBusy ? " (updating\u2026)" : ""}
+        {selectedCount} selected
+        {hiddenSelectedCount > 0 && ` (${hiddenSelectedCount} hidden by filters)`}
+        {isBusy && " (updating\u2026)"}
       </span>
 
       <div className="field field--inline">

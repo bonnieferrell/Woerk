@@ -43,6 +43,18 @@ export function TicketsPage() {
   const safePage = Math.min(page, pageCount);
   const visibleTickets = filteredTickets.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
   const visibleIds = visibleTickets.map((t) => t.id);
+  const someVisibleSelected = visibleIds.some((id) => selection.isSelected(id));
+
+  // Selected tickets the current filters hide. Bulk actions still apply to
+  // them, so the bulk bar says so rather than surprising the user.
+  const hiddenSelectedCount = useMemo(() => {
+    const shown = new Set(filteredTickets.map((t) => t.id));
+    let hidden = 0;
+    selection.selectedIds.forEach((id) => {
+      if (!shown.has(id)) hidden += 1;
+    });
+    return hidden;
+  }, [filteredTickets, selection.selectedIds]);
 
   const activeTicket = tickets.find((t) => t.id === activeTicketId) ?? null;
 
@@ -110,6 +122,7 @@ export function TicketsPage() {
           selectedCount={selection.count}
           onApplyStatus={handleBulkStatus}
           onClearSelection={selection.clear}
+          hiddenSelectedCount={hiddenSelectedCount}
           isBusy={isBulkUpdating}
         />
 
@@ -120,6 +133,7 @@ export function TicketsPage() {
           onToggleSelect={selection.toggle}
           onOpen={setActiveTicketId}
           allVisibleSelected={selection.allVisibleSelected(visibleIds)}
+          someVisibleSelected={someVisibleSelected}
           onToggleSelectAll={handleToggleSelectAll}
         />
 

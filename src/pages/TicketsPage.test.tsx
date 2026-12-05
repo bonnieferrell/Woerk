@@ -134,4 +134,15 @@ describe("TicketsPage", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Server unavailable");
     expect(within(dialog).getByLabelText("Subject")).toHaveValue("Will fail");
   });
+
+  it("tells the user when selected tickets are hidden by the filters", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TicketsPage />);
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    await user.click(within(screen.getAllByRole("row")[1]).getByRole("checkbox"));
+    await user.type(screen.getByLabelText("Search tickets"), "zzz-no-match-zzz");
+
+    expect(await screen.findByText(/1 selected \(1 hidden by filters\)/)).toBeInTheDocument();
+  });
 });
