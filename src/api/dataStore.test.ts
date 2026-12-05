@@ -9,6 +9,25 @@ import {
   updateOrderStatus,
   updateTicketStatus,
 } from "./dataStore";
+import { NotFoundError, ValidationError } from "./errors";
+import type { NewOrderInput, NewTicketInput, TicketStatus } from "../types";
+
+const newTicket: NewTicketInput = {
+  subject: "New issue",
+  description: "desc",
+  status: "open",
+  priority: "low",
+  assignee: null,
+  linkedOrderId: null,
+};
+
+const newOrder: NewOrderInput = {
+  customerName: "Test Customer",
+  customerEmail: "test@example.com",
+  status: "pending",
+  total: 42,
+  items: [{ sku: "SKU-X", name: "Widget", quantity: 1, price: 42 }],
+};
 
 describe("dataStore", () => {
   beforeEach(() => {
@@ -135,5 +154,61 @@ describe("dataStore", () => {
     items[0].quantity = 50;
     const stored = (await fetchOrders()).find((o) => o.id === created.id);
     expect(stored?.items[0].quantity).toBe(1);
+  });
+
+  describe("input validation", () => {
+    it("rejects an invalid ticket with a ValidationError and stores nothing", async () => {
+      const before = await fetchTickets();
+      await expect(createTicket({ ...newTicket, subject: "  " })).rejects.toBeInstanceOf(
+        ValidationError
+      );
+      expect(await fetchTickets()).toHaveLength(before.length);
+    });
+
+    it("rejects a ticket linked to an order that does not exist", async () => {
+      await expect(createTicket({ ...newTicket, linkedOrderId: "ORD-404" })).rejects.toBeInstanceOf(
+        ValidationError
+      );
+    });
+
+    it("trims text fields before storing them", async () => {
+      const ticket = await createTicket({ ...newTicket, subject: "  Padded  " });
+      expect(ticket.subject).toBe("Padded");
+    });
+
+    it("rejects an invalid order with a ValidationError", async () => {
+      await expect(
+        createOrder({ ...newOrder, items: [{ ...newOrder.items[0], quantity: 0.5 }] })
+      ).rejects.toBeInstanceOf(ValidationError);
+      await expect(createOrder({ ...newOrder, customerEmail: "x" })).rejects.toBeInstanceOf(
+        ValidationError
+      );
+    });
+
+    it("rejects unknown statuses on update", async () => {
+      const [ticket] = await fetchTickets();
+      const [order] = await fetchOrders();
+      const bogus = "bogus" as TicketStatus;
+      await expect(updateTicketStatus(ticket.id, bogus)).rejects.toBeInstanceOf(ValidationError);
+      await expect(bulkUpdateTicketStatus([ticket.id], bogus)).rejects.toBeInstanceOf(
+        ValidationError
+      );
+      await expect(updateOrderStatus(order.id, "open" as never)).rejects.toBeInstanceOf(
+        ValidationError
+      );
+    });
+
+    it("reports missing records with a NotFoundError", async () => {
+      await expect(updateTicketStatus("TCK-404", "closed")).rejects.toBeInstanceOf(NotFoundError);
+      await expect(updateOrderStatus("ORD-404", "shipped")).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it("applies a bulk update all-or-nothing when an id is unknown", async () => {
+      const [first] = await fetchTickets();
+      await expect(
+        bulkUpdateTicketStatus([first.id, "TCK-404"], first.status === "closed" ? "open" : "closed")
+      ).rejects.toBeInstanceOf(NotFoundError);
+      expect((await fetchTickets())[0].status).toBe(first.status);
+    });
   });
 });
