@@ -1,0 +1,83 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+import { TicketsPage } from "./TicketsPage";
+import { renderWithProviders } from "../test/testUtils";
+import { __resetStoreForTests } from "../api/dataStore";
+
+describe("TicketsPage", () => {
+  beforeEach(() => {
+    // Small, known dataset so filtering behavior is predictable per test,
+    // independent of the larger dataset used by the running app.
+    __resetStoreForTests(4, 6);
+  });
+
+  it("preserves a row's selection after the filters change what is visible", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TicketsPage />);
+
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    const rows = screen.getAllByRole("row").slice(1); // drop header row
+    const firstRow = rows[0];
+    const checkbox = within(firstRow).getByRole("checkbox");
+    const rowId = within(firstRow).getAllByRole("cell")[1].textContent;
+
+    await user.click(checkbox);
+    expect(checkbox).toBeChecked();
+
+    // Search for something that should filter this exact ticket out of view.
+    await user.type(screen.getByLabelText("Search tickets"), "zzz-no-match-zzz");
+    await waitFor(() => expect(screen.getByText(/No tickets match/i)).toBeInTheDocument());
+
+    // Clear the filter again; the same row should still show as selected.
+    await user.clear(screen.getByLabelText("Search tickets"));
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    const restoredRow = screen
+      .getAllByRole("row")
+      .slice(1)
+      .find((row) => within(row).getAllByRole("cell")[1].textContent === rowId);
+    expect(restoredRow).toBeDefined();
+    expect(within(restoredRow!).getByRole("checkbox")).toBeChecked();
+  });
+
+  it("opens the new ticket form and creates a ticket", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TicketsPage />);
+
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "New ticket" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Subject"), "Test ticket subject");
+    await user.type(screen.getByLabelText("Description"), "Test description");
+    await user.click(screen.getByRole("button", { name: "Create ticket" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("Test ticket subject")).toBeInTheDocument();
+  });
+
+  it("applies a bulk status update to every selected ticket", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TicketsPage />);
+
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    const rows = screen.getAllByRole("row").slice(1);
+    await user.click(within(rows[0]).getByRole("checkbox"));
+    await user.click(within(rows[1]).getByRole("checkbox"));
+
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Set status"), "closed");
+
+    await waitFor(() => {
+      const updatedRows = screen.getAllByRole("row").slice(1);
+      expect(within(updatedRows[0]).getByText("Closed")).toBeInTheDocument();
+      expect(within(updatedRows[1]).getByText("Closed")).toBeInTheDocument();
+    });
+  });
+});

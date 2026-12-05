@@ -1,0 +1,58 @@
+import { PRIORITIES, TICKET_STATUSES } from "../types";
+import type { TicketFilters } from "../utils/filterTickets";
+import { SearchInput } from "./SearchInput";
+
+interface FilterBarProps {
+  filters: TicketFilters;
+  onChange: (filters: TicketFilters) => void;
+}
+
+export function FilterBar({ filters, onChange }: FilterBarProps) {
+  return (
+    <div className="filter-bar" role="search">
+      <SearchInput
+        id="ticket-search"
+        label="Search tickets"
+        value={filters.search}
+        onChange={(search) => onChange({ ...filters, search })}
+        placeholder="Subject, ID, or assignee"
+      />
+
+      <div className="field">
+        <label htmlFor="status-filter">Status</label>
+        <select
+          id="status-filter"
+          value={filters.status}
+          onChange={(e) =>
+            onChange({ ...filters, status: e.target.value as TicketFilters["status"] })
+          }
+        >
+          <option value="all">All statuses</option>
+          {TICKET_STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {status.replace("_", " ")}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="field">
+        <label htmlFor="priority-filter">Priority</label>
+        <select
+          id="priority-filter"
+          value={filters.priority}
+          onChange={(e) =>
+            onChange({ ...filters, priority: e.target.value as TicketFilters["priority"] })
+          }
+        >
+          <option value="all">All priorities</option>
+          {PRIORITIES.map((priority) => (
+            <option key={priority} value={priority}>
+              {priority}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
+}
