@@ -77,11 +77,20 @@ function randomDateWithin(rand: Random, now: number, daysAgoMax: number): string
 
 function buildOrder(rand: Random, now: number, index: number): Order {
   const itemCount = 1 + Math.floor(rand() * 3);
-  const items: OrderItem[] = Array.from({ length: itemCount }, () => {
+  // Picking the same product twice merges into one line with a larger
+  // quantity, as a real order would, so SKUs are unique within an order.
+  const itemsBySku = new Map<string, OrderItem>();
+  for (let i = 0; i < itemCount; i++) {
     const product = pick(rand, PRODUCTS);
     const quantity = 1 + Math.floor(rand() * 3);
-    return { sku: product.sku, name: product.name, quantity, price: product.price };
-  });
+    const existing = itemsBySku.get(product.sku);
+    if (existing) {
+      existing.quantity += quantity;
+    } else {
+      itemsBySku.set(product.sku, { ...product, quantity });
+    }
+  }
+  const items = Array.from(itemsBySku.values());
   const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
   return {

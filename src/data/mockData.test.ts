@@ -17,6 +17,15 @@ describe("generateMockOrders", () => {
     expect(a).not.toEqual(b);
   });
 
+  it("never repeats a SKU within one order and keeps totals consistent with items", () => {
+    for (const order of generateMockOrders(200, { now: NOW })) {
+      const skus = order.items.map((i) => i.sku);
+      expect(new Set(skus).size).toBe(skus.length);
+      const expected = order.items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+      expect(order.total).toBe(Math.round(expected * 100) / 100);
+    }
+  });
+
   it("assigns sequential, unique ids", () => {
     const orders = generateMockOrders(5, { now: NOW });
     expect(orders.map((o) => o.id)).toEqual([
