@@ -45,9 +45,11 @@ export function OrderDetailPanel({ order, onStatusChange }: OrderDetailPanelProp
       <section aria-label="Order items">
         <h3>Items</h3>
         <ul className="order-items">
-          {order.items.map((item) => (
-            <li key={item.sku}>
-              {item.quantity}&times; {item.name} &mdash; {formatCurrency(item.price)}
+          {order.items.map((item, index) => (
+            // SKU alone is not guaranteed unique per order by the API
+            // contract, so the position disambiguates repeated lines.
+            <li key={`${item.sku}-${index}`}>
+              {item.quantity} &times; {item.name} at {formatCurrency(item.price)} each
             </li>
           ))}
         </ul>
