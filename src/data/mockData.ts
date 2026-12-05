@@ -1,5 +1,6 @@
 import type { Order, OrderItem, Ticket } from "../types";
 import { ORDER_STATUSES, PRIORITIES, TICKET_STATUSES } from "../types";
+import { calculateOrderTotal } from "../utils/orderTotals";
 
 // Deterministic PRNG (mulberry32) so the mock dataset -- and therefore any
 // test that reads it -- is stable across runs without relying on Math.random.
@@ -91,14 +92,13 @@ function buildOrder(rand: Random, now: number, index: number): Order {
     }
   }
   const items = Array.from(itemsBySku.values());
-  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
   return {
     id: `ORD-${1000 + index}`,
     customerName: `${pick(rand, FIRST_NAMES)} ${pick(rand, LAST_NAMES)}`,
     customerEmail: `customer${index}@example.com`,
     status: pick(rand, ORDER_STATUSES),
-    total: Math.round(total * 100) / 100,
+    total: calculateOrderTotal(items),
     createdAt: randomDateWithin(rand, now, 60),
     items,
   };

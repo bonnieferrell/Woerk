@@ -34,8 +34,11 @@ export interface Ticket {
 /** Fields a client supplies when creating a ticket; the store assigns the rest. */
 export type NewTicketInput = Omit<Ticket, "id" | "createdAt" | "updatedAt">;
 
-/** Fields a client supplies when creating an order; the store assigns the rest. */
-export type NewOrderInput = Omit<Order, "id" | "createdAt">;
+/**
+ * Fields a client supplies when creating an order. The store assigns the id
+ * and timestamp and computes the total from the items.
+ */
+export type NewOrderInput = Omit<Order, "id" | "createdAt" | "total">;
 
 export const TICKET_STATUSES: TicketStatus[] = [
   "open",

@@ -37,7 +37,6 @@ export function OrderForm({ onSubmit, onCancel }: OrderFormProps) {
       customerName: customerName.trim(),
       customerEmail: customerEmail.trim(),
       status: "pending",
-      total: Math.round(quantity * price * 100) / 100,
       items: [{ sku: `SKU-CUSTOM-${Date.now()}`, name: itemName.trim(), quantity, price }],
     });
   }

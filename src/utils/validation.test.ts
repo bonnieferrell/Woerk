@@ -24,7 +24,6 @@ const validOrder: NewOrderInput = {
   customerName: "Amara Otieno",
   customerEmail: "amara@example.com",
   status: "pending",
-  total: 37,
   items: [{ sku: "SKU-1001", name: "Wireless Mouse", quantity: 2, price: 18.5 }],
 };
 

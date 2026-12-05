@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { calculateOrderTotal } from "../utils/orderTotals";
 import { generateMockOrders, generateMockTickets } from "./mockData";
 
 const NOW = Date.parse("2026-06-01T12:00:00.000Z");
@@ -21,8 +22,7 @@ describe("generateMockOrders", () => {
     for (const order of generateMockOrders(200, { now: NOW })) {
       const skus = order.items.map((i) => i.sku);
       expect(new Set(skus).size).toBe(skus.length);
-      const expected = order.items.reduce((sum, i) => sum + i.price * i.quantity, 0);
-      expect(order.total).toBe(Math.round(expected * 100) / 100);
+      expect(order.total).toBe(calculateOrderTotal(order.items));
     }
   });
 

@@ -25,7 +25,6 @@ const newOrder: NewOrderInput = {
   customerName: "Test Customer",
   customerEmail: "test@example.com",
   status: "pending",
-  total: 42,
   items: [{ sku: "SKU-X", name: "Widget", quantity: 1, price: 42 }],
 };
 
@@ -93,7 +92,6 @@ describe("dataStore", () => {
       customerName: "Test Customer",
       customerEmail: "test@example.com",
       status: "pending",
-      total: 42,
       items: [{ sku: "SKU-X", name: "Widget", quantity: 1, price: 42 }],
     });
     expect(order.id).toMatch(/^ORD-/);
@@ -122,7 +120,6 @@ describe("dataStore", () => {
         customerName: `Customer ${i}`,
         customerEmail: `c${i}@example.com`,
         status: "pending",
-        total: 1,
         items: [{ sku: `SKU-${i}`, name: "Widget", quantity: 1, price: 1 }],
       });
       expect(orderIds.has(order.id)).toBe(false);
@@ -148,7 +145,6 @@ describe("dataStore", () => {
       customerName: "Test Customer",
       customerEmail: "test@example.com",
       status: "pending",
-      total: 5,
       items,
     });
     items[0].quantity = 50;
@@ -183,6 +179,17 @@ describe("dataStore", () => {
       await expect(createOrder({ ...newOrder, customerEmail: "x" })).rejects.toBeInstanceOf(
         ValidationError
       );
+    });
+
+    it("computes the order total from its items instead of trusting the caller", async () => {
+      const order = await createOrder({
+        ...newOrder,
+        items: [
+          { sku: "A", name: "A", quantity: 3, price: 29.99 },
+          { sku: "B", name: "B", quantity: 1, price: 0.1 },
+        ],
+      });
+      expect(order.total).toBe(90.07);
     });
 
     it("rejects unknown statuses on update", async () => {

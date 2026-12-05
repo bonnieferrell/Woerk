@@ -13,6 +13,7 @@ import {
   validateNewOrder,
   validateNewTicket,
 } from "../utils/validation";
+import { calculateOrderTotal } from "../utils/orderTotals";
 import { NotFoundError, ValidationError } from "./errors";
 
 // A small in-memory "backend". Self-contained on purpose: no network calls,
@@ -85,6 +86,7 @@ export async function createOrder(input: NewOrderInput): Promise<Order> {
     customerName: input.customerName.trim(),
     customerEmail: input.customerEmail.trim(),
     items: input.items.map((item) => ({ ...item, name: item.name.trim() })),
+    total: calculateOrderTotal(input.items),
     id: `ORD-${nextOrderNumber++}`,
     createdAt: new Date().toISOString(),
   };
