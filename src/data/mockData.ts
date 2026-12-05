@@ -14,9 +14,19 @@ function mulberry32(seed: number) {
   };
 }
 
-const rand = mulberry32(20260818);
+type Random = () => number;
 
-function pick<T>(arr: readonly T[]): T {
+export interface MockDataOptions {
+  /** Seed for the PRNG. The same seed (and `now`) always yields the same data. */
+  seed?: number;
+  /** Reference "current time" in epoch ms that generated dates are relative to. */
+  now?: number;
+}
+
+export const DEFAULT_MOCK_SEED = 20260818;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function pick<T>(rand: Random, arr: readonly T[]): T {
   return arr[Math.floor(rand() * arr.length)];
 }
 
@@ -60,16 +70,15 @@ const SUBJECTS = [
   "Product not working as expected",
 ];
 
-function randomDateWithin(daysAgoMax: number): string {
-  const now = Date.now();
-  const offset = Math.floor(rand() * daysAgoMax) * 24 * 60 * 60 * 1000;
+function randomDateWithin(rand: Random, now: number, daysAgoMax: number): string {
+  const offset = Math.floor(rand() * daysAgoMax) * DAY_MS;
   return new Date(now - offset).toISOString();
 }
 
-function buildOrder(index: number): Order {
+function buildOrder(rand: Random, now: number, index: number): Order {
   const itemCount = 1 + Math.floor(rand() * 3);
   const items: OrderItem[] = Array.from({ length: itemCount }, () => {
-    const product = pick(PRODUCTS);
+    const product = pick(rand, PRODUCTS);
     const quantity = 1 + Math.floor(rand() * 3);
     return { sku: product.sku, name: product.name, quantity, price: product.price };
   });
@@ -77,40 +86,51 @@ function buildOrder(index: number): Order {
 
   return {
     id: `ORD-${1000 + index}`,
-    customerName: `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`,
+    customerName: `${pick(rand, FIRST_NAMES)} ${pick(rand, LAST_NAMES)}`,
     customerEmail: `customer${index}@example.com`,
-    status: pick(ORDER_STATUSES),
+    status: pick(rand, ORDER_STATUSES),
     total: Math.round(total * 100) / 100,
-    createdAt: randomDateWithin(60),
+    createdAt: randomDateWithin(rand, now, 60),
     items,
   };
 }
 
-function buildTicket(index: number, orders: Order[]): Ticket {
-  const hasLinkedOrder = rand() > 0.35;
-  const createdAt = randomDateWithin(45);
+function buildTicket(rand: Random, now: number, index: number, orders: Order[]): Ticket {
+  const hasLinkedOrder = orders.length > 0 && rand() > 0.35;
+  const createdAt = randomDateWithin(rand, now, 45);
   const updatedAt = new Date(
-    new Date(createdAt).getTime() + Math.floor(rand() * 5) * 24 * 60 * 60 * 1000
+    new Date(createdAt).getTime() + Math.floor(rand() * 5) * DAY_MS
   ).toISOString();
 
   return {
     id: `TCK-${2000 + index}`,
-    subject: pick(SUBJECTS),
+    subject: pick(rand, SUBJECTS),
     description:
       "Customer reported an issue and is waiting for a response. See linked order for context.",
-    status: pick(TICKET_STATUSES),
-    priority: pick(PRIORITIES),
+    status: pick(rand, TICKET_STATUSES),
+    priority: pick(rand, PRIORITIES),
     createdAt,
     updatedAt,
-    assignee: rand() > 0.4 ? pick(FIRST_NAMES) : null,
-    linkedOrderId: hasLinkedOrder ? pick(orders).id : null,
+    assignee: rand() > 0.4 ? pick(rand, FIRST_NAMES) : null,
+    linkedOrderId: hasLinkedOrder ? pick(rand, orders).id : null,
   };
 }
 
-export function generateMockOrders(count: number): Order[] {
-  return Array.from({ length: count }, (_, i) => buildOrder(i));
+// Each call gets its own PRNG instance, so the output depends only on the
+// arguments -- not on how many times the generators were called before.
+export function generateMockOrders(count: number, options: MockDataOptions = {}): Order[] {
+  const rand = mulberry32(options.seed ?? DEFAULT_MOCK_SEED);
+  const now = options.now ?? Date.now();
+  return Array.from({ length: count }, (_, i) => buildOrder(rand, now, i));
 }
 
-export function generateMockTickets(count: number, orders: Order[]): Ticket[] {
-  return Array.from({ length: count }, (_, i) => buildTicket(i, orders));
+export function generateMockTickets(
+  count: number,
+  orders: Order[],
+  options: MockDataOptions = {}
+): Ticket[] {
+  // Offset the seed so tickets do not replay the exact sequence used for orders.
+  const rand = mulberry32((options.seed ?? DEFAULT_MOCK_SEED) + 1);
+  const now = options.now ?? Date.now();
+  return Array.from({ length: count }, (_, i) => buildTicket(rand, now, i, orders));
 }
