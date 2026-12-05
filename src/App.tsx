@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AppDataProvider } from "./context/AppDataContext";
 import { ToastProvider } from "./context/ToastContext";
-import { Nav, type PageKey } from "./components/Nav";
+import { Nav, PAGE_PANEL_ID, tabId, type PageKey } from "./components/Nav";
 import { ToastContainer } from "./components/ToastContainer";
 import { DashboardPage } from "./pages/DashboardPage";
 import { TicketsPage } from "./pages/TicketsPage";
@@ -25,7 +25,7 @@ export default function App() {
     <AppDataProvider>
       <ToastProvider>
         <Nav activePage={activePage} onChange={setActivePage} />
-        <main id="main-content">
+        <main id={PAGE_PANEL_ID} role="tabpanel" aria-labelledby={tabId(activePage)}>
           <ActivePage page={activePage} />
         </main>
         <ToastContainer />
