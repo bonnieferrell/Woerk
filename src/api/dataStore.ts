@@ -1,5 +1,12 @@
 import { generateMockOrders, generateMockTickets } from "../data/mockData";
-import type { Order, OrderStatus, Ticket, TicketStatus } from "../types";
+import type {
+  NewOrderInput,
+  NewTicketInput,
+  Order,
+  OrderStatus,
+  Ticket,
+  TicketStatus,
+} from "../types";
 
 // A small in-memory "backend". Self-contained on purpose: no network calls,
 // no external services, so tests never need credentials or fixtures beyond
@@ -52,7 +59,7 @@ export async function fetchTickets(): Promise<Ticket[]> {
   return delay([...tickets]);
 }
 
-export async function createOrder(input: Omit<Order, "id" | "createdAt">): Promise<Order> {
+export async function createOrder(input: NewOrderInput): Promise<Order> {
   const order: Order = {
     ...input,
     id: `ORD-${nextOrderNumber++}`,
@@ -72,9 +79,7 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus): P
   return delay(updated);
 }
 
-export async function createTicket(
-  input: Omit<Ticket, "id" | "createdAt" | "updatedAt">
-): Promise<Ticket> {
+export async function createTicket(input: NewTicketInput): Promise<Ticket> {
   const now = new Date().toISOString();
   const ticket: Ticket = {
     ...input,

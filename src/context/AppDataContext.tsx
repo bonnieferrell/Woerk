@@ -8,17 +8,24 @@ import {
   type ReactNode,
 } from "react";
 import * as api from "../api/dataStore";
-import type { Order, OrderStatus, Ticket, TicketStatus } from "../types";
+import type {
+  NewOrderInput,
+  NewTicketInput,
+  Order,
+  OrderStatus,
+  Ticket,
+  TicketStatus,
+} from "../types";
 
 interface AppDataValue {
   tickets: Ticket[];
   orders: Order[];
   isLoading: boolean;
   error: string | null;
-  createTicket: (input: Omit<Ticket, "id" | "createdAt" | "updatedAt">) => Promise<Ticket>;
+  createTicket: (input: NewTicketInput) => Promise<Ticket>;
   updateTicketStatus: (ticketId: string, status: TicketStatus) => Promise<void>;
   bulkUpdateTicketStatus: (ticketIds: string[], status: TicketStatus) => Promise<void>;
-  createOrder: (input: Omit<Order, "id" | "createdAt">) => Promise<Order>;
+  createOrder: (input: NewOrderInput) => Promise<Order>;
   updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
   getOrderById: (orderId: string | null) => Order | undefined;
 }
@@ -64,14 +71,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const createTicket = useCallback(
-    async (input: Omit<Ticket, "id" | "createdAt" | "updatedAt">) => {
-      const created = await api.createTicket(input);
-      setTickets((prev) => [created, ...prev]);
-      return created;
-    },
-    []
-  );
+  const createTicket = useCallback(async (input: NewTicketInput) => {
+    const created = await api.createTicket(input);
+    setTickets((prev) => [created, ...prev]);
+    return created;
+  }, []);
 
   const updateTicketStatus = useCallback(async (ticketId: string, status: TicketStatus) => {
     const updated = await api.updateTicketStatus(ticketId, status);
@@ -87,7 +91,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const createOrder = useCallback(async (input: Omit<Order, "id" | "createdAt">) => {
+  const createOrder = useCallback(async (input: NewOrderInput) => {
     const created = await api.createOrder(input);
     setOrders((prev) => [created, ...prev]);
     return created;

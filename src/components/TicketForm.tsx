@@ -1,9 +1,9 @@
 import { useId, useState, type FormEvent } from "react";
-import { PRIORITIES, type Priority, type Ticket } from "../types";
+import { PRIORITIES, type NewTicketInput, type Priority } from "../types";
 import { useAppData } from "../context/AppDataContext";
 
 interface TicketFormProps {
-  onSubmit: (input: Omit<Ticket, "id" | "createdAt" | "updatedAt">) => void;
+  onSubmit: (input: NewTicketInput) => void;
   onCancel: () => void;
 }
 

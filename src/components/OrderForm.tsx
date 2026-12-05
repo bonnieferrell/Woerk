@@ -1,8 +1,8 @@
 import { useId, useState, type FormEvent } from "react";
-import type { Order } from "../types";
+import type { NewOrderInput } from "../types";
 
 interface OrderFormProps {
-  onSubmit: (input: Omit<Order, "id" | "createdAt">) => void;
+  onSubmit: (input: NewOrderInput) => void;
   onCancel: () => void;
 }
 
