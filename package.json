@@ -13,7 +13,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "format": "npx --yes prettier@3.8.1 --write .",
+    "format:check": "npx --yes prettier@3.8.1 --check ."
   },
   "dependencies": {
     "react": "^18.3.1",
