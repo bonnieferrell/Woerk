@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { AppDataProvider, useAppData } from "./context/AppDataContext";
 import { ToastProvider } from "./context/ToastContext";
-import { Nav, PAGE_PANEL_ID, tabId, type PageKey } from "./components/Nav";
+import { Nav } from "./components/Nav";
+import { PAGE_PANEL_ID, tabId, type PageKey } from "./navigation";
 import { LoadError } from "./components/LoadError";
 import { ToastContainer } from "./components/ToastContainer";
 import { DashboardPage } from "./pages/DashboardPage";

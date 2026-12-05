@@ -1,20 +1,12 @@
 import { useRef, type KeyboardEvent } from "react";
 import { classNames } from "../utils/classNames";
-
-export type PageKey = "dashboard" | "tickets" | "orders";
+import { PAGE_PANEL_ID, tabId, type PageKey } from "../navigation";
 
 const TABS: { key: PageKey; label: string }[] = [
   { key: "dashboard", label: "Dashboard" },
   { key: "tickets", label: "Tickets" },
   { key: "orders", label: "Orders" },
 ];
-
-/** id of the element that holds the active page (the tab panel). */
-export const PAGE_PANEL_ID = "main-content";
-
-export function tabId(key: PageKey): string {
-  return `nav-tab-${key}`;
-}
 
 interface NavProps {
   activePage: PageKey;
