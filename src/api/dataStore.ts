@@ -55,6 +55,18 @@ resetIdSequences();
 
 const LATENCY_MS = 10;
 
+// Test-only failure injection: lets tests exercise the UI's error paths
+// (a real API can always fail) without mocking modules.
+let injectedFailure: string | null = null;
+
+function throwIfFailureInjected(): void {
+  if (injectedFailure !== null) {
+    const message = injectedFailure;
+    injectedFailure = null;
+    throw new Error(message);
+  }
+}
+
 function delay<T>(value: T): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(value), LATENCY_MS));
 }
@@ -70,14 +82,17 @@ function cloneOrder(order: Order): Order {
 }
 
 export async function fetchOrders(): Promise<Order[]> {
+  throwIfFailureInjected();
   return delay(orders.map(cloneOrder));
 }
 
 export async function fetchTickets(): Promise<Ticket[]> {
+  throwIfFailureInjected();
   return delay(tickets.map(cloneTicket));
 }
 
 export async function createOrder(input: NewOrderInput): Promise<Order> {
+  throwIfFailureInjected();
   const problem = validateNewOrder(input);
   if (problem) throw new ValidationError(problem);
 
@@ -95,6 +110,7 @@ export async function createOrder(input: NewOrderInput): Promise<Order> {
 }
 
 export async function updateOrderStatus(orderId: string, status: OrderStatus): Promise<Order> {
+  throwIfFailureInjected();
   if (!isOrderStatus(status)) throw new ValidationError(`"${status}" is not an order status.`);
   const existing = orders.find((o) => o.id === orderId);
   if (!existing) {
@@ -106,6 +122,7 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus): P
 }
 
 export async function createTicket(input: NewTicketInput): Promise<Ticket> {
+  throwIfFailureInjected();
   const problem = validateNewTicket(input);
   if (problem) throw new ValidationError(problem);
   if (input.linkedOrderId !== null && !orders.some((o) => o.id === input.linkedOrderId)) {
@@ -127,6 +144,7 @@ export async function createTicket(input: NewTicketInput): Promise<Ticket> {
 }
 
 export async function updateTicketStatus(ticketId: string, status: TicketStatus): Promise<Ticket> {
+  throwIfFailureInjected();
   if (!isTicketStatus(status)) throw new ValidationError(`"${status}" is not a ticket status.`);
   const existing = tickets.find((t) => t.id === ticketId);
   if (!existing) {
@@ -142,6 +160,7 @@ export async function bulkUpdateTicketStatus(
   ticketIds: string[],
   status: TicketStatus
 ): Promise<Ticket[]> {
+  throwIfFailureInjected();
   if (!isTicketStatus(status)) throw new ValidationError(`"${status}" is not a ticket status.`);
   const idSet = new Set(ticketIds);
   const knownIds = new Set(tickets.map((t) => t.id));
@@ -159,4 +178,11 @@ export function __resetStoreForTests(orderCount = 24, ticketCount = 40): void {
   orders = generateMockOrders(orderCount);
   tickets = generateMockTickets(ticketCount, orders);
   resetIdSequences();
+  injectedFailure = null;
+}
+
+// Exposed for tests only: the next store call rejects with this message
+// before doing anything, then behaviour returns to normal.
+export function __failNextRequestForTests(message = "Simulated network failure"): void {
+  injectedFailure = message;
 }

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  __failNextRequestForTests,
   __resetStoreForTests,
   bulkUpdateTicketStatus,
   createOrder,
@@ -217,5 +218,13 @@ describe("dataStore", () => {
       ).rejects.toBeInstanceOf(NotFoundError);
       expect((await fetchTickets())[0].status).toBe(first.status);
     });
+  });
+
+  it("can be made to fail exactly one request for error-path tests", async () => {
+    const before = await fetchTickets();
+    __failNextRequestForTests("Server unavailable");
+
+    await expect(updateTicketStatus(before[0].id, "closed")).rejects.toThrow("Server unavailable");
+    expect((await fetchTickets())[0].status).toBe(before[0].status);
   });
 });
