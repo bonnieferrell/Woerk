@@ -98,8 +98,10 @@ function buildOrder(rand: Random, now: number, index: number): Order {
 function buildTicket(rand: Random, now: number, index: number, orders: Order[]): Ticket {
   const hasLinkedOrder = orders.length > 0 && rand() > 0.35;
   const createdAt = randomDateWithin(rand, now, 45);
+  // An update can never happen after "now": a ticket created two days ago
+  // can have been updated at most two days later.
   const updatedAt = new Date(
-    new Date(createdAt).getTime() + Math.floor(rand() * 5) * DAY_MS
+    Math.min(now, new Date(createdAt).getTime() + Math.floor(rand() * 5) * DAY_MS)
   ).toISOString();
 
   return {

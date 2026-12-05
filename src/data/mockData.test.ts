@@ -45,6 +45,17 @@ describe("generateMockTickets", () => {
     }
   });
 
+  it("never dates an update in the future or before the ticket was created", () => {
+    const orders = generateMockOrders(5, { now: NOW });
+    // Large sample so tickets created "today" (offset 0) are certainly included.
+    for (const ticket of generateMockTickets(500, orders, { now: NOW })) {
+      const created = Date.parse(ticket.createdAt);
+      const updated = Date.parse(ticket.updatedAt);
+      expect(updated).toBeLessThanOrEqual(NOW);
+      expect(updated).toBeGreaterThanOrEqual(created);
+    }
+  });
+
   it("never links an order when there are no orders to link", () => {
     const tickets = generateMockTickets(10, [], { now: NOW });
     expect(tickets.every((t) => t.linkedOrderId === null)).toBe(true);
