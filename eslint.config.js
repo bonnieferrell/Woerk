@@ -6,7 +6,7 @@ import tsparser from "@typescript-eslint/parser";
 import globals from "globals";
 
 export default [
-  { ignores: ["dist", "node_modules"] },
+  { ignores: ["dist", "node_modules", "coverage"] },
   js.configs.recommended,
   {
     files: ["**/*.{ts,tsx}"],
