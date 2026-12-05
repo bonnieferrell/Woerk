@@ -1,8 +1,10 @@
 import { useId, useState, type FormEvent } from "react";
 import type { NewOrderInput } from "../types";
+import { errorMessage } from "../utils/errorMessage";
 
 interface OrderFormProps {
-  onSubmit: (input: NewOrderInput) => void;
+  /** May return a promise; the form waits for it and shows any rejection. */
+  onSubmit: (input: NewOrderInput) => Promise<void> | void;
   onCancel: () => void;
 }
 
@@ -15,9 +17,11 @@ export function OrderForm({ onSubmit, onCancel }: OrderFormProps) {
   const [quantity, setQuantity] = useState(1);
   const [price, setPrice] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) return;
 
     if (customerName.trim().length === 0) {
       setError("Customer name is required.");
@@ -33,16 +37,23 @@ export function OrderForm({ onSubmit, onCancel }: OrderFormProps) {
     }
 
     setError(null);
-    onSubmit({
-      customerName: customerName.trim(),
-      customerEmail: customerEmail.trim(),
-      status: "pending",
-      items: [{ sku: `SKU-CUSTOM-${Date.now()}`, name: itemName.trim(), quantity, price }],
-    });
+    setIsSubmitting(true);
+    try {
+      await onSubmit({
+        customerName: customerName.trim(),
+        customerEmail: customerEmail.trim(),
+        status: "pending",
+        items: [{ sku: `SKU-CUSTOM-${Date.now()}`, name: itemName.trim(), quantity, price }],
+      });
+    } catch (submitError) {
+      setError(errorMessage(submitError, "Could not create the order."));
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <form onSubmit={handleSubmit} noValidate aria-busy={isSubmitting}>
       {error && (
         <p role="alert" className="form-error">
           {error}
@@ -109,7 +120,9 @@ export function OrderForm({ onSubmit, onCancel }: OrderFormProps) {
         <button type="button" onClick={onCancel}>
           Cancel
         </button>
-        <button type="submit">Create order</button>
+        <button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? "Creating\u2026" : "Create order"}
+        </button>
       </div>
     </form>
   );

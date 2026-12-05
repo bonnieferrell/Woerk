@@ -117,4 +117,21 @@ describe("TicketsPage", () => {
     ).toBeInTheDocument();
     expect(select).toHaveValue(before);
   });
+
+  it("keeps the new-ticket dialog open and explains a failed create", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TicketsPage />);
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "New ticket" }));
+    await user.type(screen.getByLabelText("Subject"), "Will fail");
+    await user.type(screen.getByLabelText("Description"), "Server is down");
+
+    __failNextRequestForTests("Server unavailable");
+    await user.click(screen.getByRole("button", { name: "Create ticket" }));
+
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Server unavailable");
+    expect(within(dialog).getByLabelText("Subject")).toHaveValue("Will fail");
+  });
 });

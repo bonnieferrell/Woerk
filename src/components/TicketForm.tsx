@@ -2,9 +2,11 @@ import { useId, useState, type FormEvent } from "react";
 import { PRIORITIES, type NewTicketInput, type Priority } from "../types";
 import { useAppData } from "../context/AppDataContext";
 import { PRIORITY_LABELS } from "../utils/labels";
+import { errorMessage } from "../utils/errorMessage";
 
 interface TicketFormProps {
-  onSubmit: (input: NewTicketInput) => void;
+  /** May return a promise; the form waits for it and shows any rejection. */
+  onSubmit: (input: NewTicketInput) => Promise<void> | void;
   onCancel: () => void;
 }
 
@@ -17,9 +19,11 @@ export function TicketForm({ onSubmit, onCancel }: TicketFormProps) {
   const [priority, setPriority] = useState<Priority>("medium");
   const [linkedOrderId, setLinkedOrderId] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) return;
 
     if (subject.trim().length === 0) {
       setError("Subject is required.");
@@ -31,18 +35,26 @@ export function TicketForm({ onSubmit, onCancel }: TicketFormProps) {
     }
 
     setError(null);
-    onSubmit({
-      subject: subject.trim(),
-      description: description.trim(),
-      status: "open",
-      priority,
-      assignee: null,
-      linkedOrderId: linkedOrderId || null,
-    });
+    setIsSubmitting(true);
+    try {
+      await onSubmit({
+        subject: subject.trim(),
+        description: description.trim(),
+        status: "open",
+        priority,
+        assignee: null,
+        linkedOrderId: linkedOrderId || null,
+      });
+    } catch (submitError) {
+      // Keep the dialog open with everything the user typed, and say why.
+      setError(errorMessage(submitError, "Could not create the ticket."));
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <form onSubmit={handleSubmit} noValidate aria-busy={isSubmitting}>
       {error && (
         <p role="alert" className="form-error">
           {error}
@@ -106,7 +118,9 @@ export function TicketForm({ onSubmit, onCancel }: TicketFormProps) {
         <button type="button" onClick={onCancel}>
           Cancel
         </button>
-        <button type="submit">Create ticket</button>
+        <button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? "Creating\u2026" : "Create ticket"}
+        </button>
       </div>
     </form>
   );
