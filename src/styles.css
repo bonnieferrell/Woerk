@@ -184,6 +184,7 @@ textarea {
   border-radius: 999px;
   font-size: 0.8rem;
   border: 1px solid var(--color-border);
+  white-space: nowrap;
 }
 
 .priority--urgent {
@@ -193,6 +194,7 @@ textarea {
 
 .bulk-actions-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
   background: #eef1fb;
@@ -366,4 +368,30 @@ textarea {
   border-radius: var(--radius);
   background: var(--color-surface);
   padding: 1rem 1.5rem;
+}
+
+/* Let wide tables scroll inside their column instead of the whole page. */
+.page__main {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+@media (max-width: 800px) {
+  main {
+    padding: 1rem;
+  }
+
+  .app-nav {
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .page--split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toast-container {
+    left: 1rem;
+  }
 }
