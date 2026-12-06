@@ -76,6 +76,12 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(Exception)
     def handle_unexpected(error: Exception) -> ResponseReturnValue:
-        # Log the details server-side; never leak internals to the client.
-        logger.exception("Unhandled error", exc_info=error)
-        return error_body("internal_error", "An unexpected error occurred."), 500
+        # Log the details server-side; never leak internals to the client. The
+        # request id in the message lets a user's report be matched to this log.
+        from .request_log import current_request_id
+
+        request_id = current_request_id()
+        logger.exception("Unhandled error (request_id=%s)", request_id, exc_info=error)
+        return error_body(
+            "internal_error", f"An unexpected error occurred (reference {request_id})."
+        ), 500

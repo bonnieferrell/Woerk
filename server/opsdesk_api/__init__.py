@@ -5,7 +5,7 @@ from __future__ import annotations
 from flask import Flask, jsonify
 from flask.typing import ResponseReturnValue
 
-from . import cli, db, security
+from . import cli, db, request_log, security
 from .auth import make_limiter
 from .config import Settings
 from .errors import register_error_handlers
@@ -23,6 +23,7 @@ def create_app(settings: Settings | None = None) -> Flask:
     register_error_handlers(app)
     cli.init_app(app)
     security.init_app(app)
+    request_log.init_app(app)
     app.extensions["opsdesk_login_limiter"] = make_limiter(settings)
 
     from .routes import auth as auth_routes
