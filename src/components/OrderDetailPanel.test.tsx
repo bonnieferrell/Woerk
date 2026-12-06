@@ -35,7 +35,39 @@ describe("OrderDetailPanel", () => {
   it("reports status changes for the open order", async () => {
     const onStatusChange = vi.fn();
     render(<OrderDetailPanel order={order} onStatusChange={onStatusChange} />);
-    await userEvent.setup().selectOptions(screen.getByLabelText("Status"), "shipped");
+    await userEvent
+      .setup()
+      .selectOptions(
+        screen.getByLabelText("Status", { selector: "#order-status-select" }),
+        "shipped"
+      );
     expect(onStatusChange).toHaveBeenCalledWith("ORD-1", "shipped");
+  });
+
+  it("lists linked support tickets, or says there are none", () => {
+    const { rerender } = render(<OrderDetailPanel order={order} onStatusChange={vi.fn()} />);
+    expect(screen.getByText("No tickets mention this order.")).toBeInTheDocument();
+    rerender(
+      <OrderDetailPanel
+        order={order}
+        onStatusChange={vi.fn()}
+        linkedTickets={[
+          {
+            id: "TCK-5",
+            subject: "Mouse arrived broken",
+            description: "",
+            status: "waiting",
+            priority: "high",
+            createdAt: order.createdAt,
+            updatedAt: order.createdAt,
+            assignee: null,
+            linkedOrderId: order.id,
+          },
+        ]}
+      />
+    );
+    const section = screen.getByRole("region", { name: "Support tickets" });
+    expect(section).toHaveTextContent("TCK-5 Mouse arrived broken");
+    expect(section).toHaveTextContent("Waiting on customer");
   });
 });
