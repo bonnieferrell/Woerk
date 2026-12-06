@@ -5,6 +5,7 @@ from __future__ import annotations
 from flask import Flask, jsonify
 from flask.typing import ResponseReturnValue
 
+from . import db
 from .config import Settings
 
 
@@ -15,6 +16,8 @@ def create_app(settings: Settings | None = None) -> Flask:
     app.config["OPSDESK"] = settings
     app.config["TESTING"] = settings.testing
     app.json.sort_keys = False  # type: ignore[attr-defined]
+
+    db.init_app(app)
 
     @app.get("/api/health")
     def health() -> ResponseReturnValue:
