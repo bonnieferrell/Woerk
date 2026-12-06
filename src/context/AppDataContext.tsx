@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import * as api from "../api/dataStore";
+import { getApi } from "../api";
 import type {
   NewOrderInput,
   NewTicketInput,
@@ -55,8 +55,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       // other -- there's no reason the ticket list should wait on the
       // order list to resolve first.
       const [fetchedOrders, fetchedTickets] = await Promise.all([
-        api.fetchOrders(),
-        api.fetchTickets(),
+        getApi().fetchOrders(),
+        getApi().fetchTickets(),
       ]);
       if (loadId === latestLoad.current) {
         setOrders(fetchedOrders);
@@ -81,19 +81,19 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }, [reload]);
 
   const createTicket = useCallback(async (input: NewTicketInput) => {
-    const created = await api.createTicket(input);
+    const created = await getApi().createTicket(input);
     setTickets((prev) => [created, ...prev]);
     return created;
   }, []);
 
   const updateTicketStatus = useCallback(async (ticketId: string, status: TicketStatus) => {
-    const updated = await api.updateTicketStatus(ticketId, status);
+    const updated = await getApi().updateTicketStatus(ticketId, status);
     setTickets((prev) => prev.map((t) => (t.id === ticketId ? updated : t)));
   }, []);
 
   const bulkUpdateTicketStatusFn = useCallback(
     async (ticketIds: string[], status: TicketStatus) => {
-      const updated = await api.bulkUpdateTicketStatus(ticketIds, status);
+      const updated = await getApi().bulkUpdateTicketStatus(ticketIds, status);
       const updatedById = new Map(updated.map((t) => [t.id, t]));
       setTickets((prev) => prev.map((t) => updatedById.get(t.id) ?? t));
     },
@@ -101,13 +101,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   );
 
   const createOrder = useCallback(async (input: NewOrderInput) => {
-    const created = await api.createOrder(input);
+    const created = await getApi().createOrder(input);
     setOrders((prev) => [created, ...prev]);
     return created;
   }, []);
 
   const updateOrderStatus = useCallback(async (orderId: string, status: OrderStatus) => {
-    const updated = await api.updateOrderStatus(orderId, status);
+    const updated = await getApi().updateOrderStatus(orderId, status);
     setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
   }, []);
 
