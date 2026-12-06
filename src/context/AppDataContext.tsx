@@ -15,6 +15,8 @@ import type {
   Order,
   OrderStatus,
   Ticket,
+  TicketComment,
+  TicketEvent,
   TicketPatch,
   TicketStatus,
 } from "../types";
@@ -28,6 +30,10 @@ interface AppDataValue {
   updateTicketStatus: (ticketId: string, status: TicketStatus) => Promise<void>;
   /** Change any of status, priority and assignee. */
   updateTicket: (ticketId: string, patch: TicketPatch) => Promise<void>;
+  fetchComments: (ticketId: string) => Promise<TicketComment[]>;
+  fetchEvents: (ticketId: string) => Promise<TicketEvent[]>;
+  /** Posts a comment; the ticket's updatedAt moves to the comment's time. */
+  addComment: (ticketId: string, body: string) => Promise<TicketComment>;
   bulkUpdateTicketStatus: (ticketIds: string[], status: TicketStatus) => Promise<void>;
   createOrder: (input: NewOrderInput) => Promise<Order>;
   updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
@@ -99,6 +105,17 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     setTickets((prev) => prev.map((t) => (t.id === ticketId ? updated : t)));
   }, []);
 
+  const fetchComments = useCallback((ticketId: string) => getApi().fetchComments(ticketId), []);
+  const fetchEvents = useCallback((ticketId: string) => getApi().fetchEvents(ticketId), []);
+
+  const addComment = useCallback(async (ticketId: string, body: string) => {
+    const comment = await getApi().addComment(ticketId, body);
+    setTickets((prev) =>
+      prev.map((t) => (t.id === ticketId ? { ...t, updatedAt: comment.createdAt } : t))
+    );
+    return comment;
+  }, []);
+
   const bulkUpdateTicketStatusFn = useCallback(
     async (ticketIds: string[], status: TicketStatus) => {
       const updated = await getApi().bulkUpdateTicketStatus(ticketIds, status);
@@ -133,6 +150,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       createTicket,
       updateTicketStatus,
       updateTicket,
+      fetchComments,
+      fetchEvents,
+      addComment,
       bulkUpdateTicketStatus: bulkUpdateTicketStatusFn,
       createOrder,
       updateOrderStatus,
@@ -147,6 +167,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       createTicket,
       updateTicketStatus,
       updateTicket,
+      fetchComments,
+      fetchEvents,
+      addComment,
       bulkUpdateTicketStatusFn,
       createOrder,
       updateOrderStatus,

@@ -4,6 +4,7 @@ import { formatDate } from "../utils/formatDate";
 import { formatCurrency } from "../utils/formatCurrency";
 import { StatusBadge } from "./StatusBadge";
 import { PriorityBadge } from "./PriorityBadge";
+import { TicketActivity } from "./TicketActivity";
 import { PRIORITIES, TICKET_STATUSES, type Ticket, type TicketPatch } from "../types";
 import { PRIORITY_LABELS, TICKET_STATUS_LABELS } from "../utils/labels";
 import { LIMITS } from "../utils/validation";
@@ -141,6 +142,8 @@ export function TicketDetailPanel({
           <p className="empty-state">No order linked to this ticket.</p>
         )}
       </section>
+
+      <TicketActivity ticket={current} />
     </aside>
   );
 }

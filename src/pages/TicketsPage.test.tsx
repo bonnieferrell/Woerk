@@ -167,4 +167,24 @@ describe("TicketsPage", () => {
     expect(await screen.findByText(/assigned to Zoe/)).toBeInTheDocument();
     expect(within(row).getByText("Zoe")).toBeInTheDocument();
   });
+
+  it("records changes and comments in the ticket's history", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TicketsPage />);
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    await user.click(screen.getAllByRole("row")[1]);
+    await user.selectOptions(
+      screen.getByLabelText("Priority", { selector: "select#ticket-priority-select" }),
+      "urgent"
+    );
+    await user.type(screen.getByLabelText("Add a comment"), "Escalated");
+    await user.click(screen.getByRole("button", { name: "Post comment" }));
+
+    const history = screen.getByRole("region", { name: "History" });
+    expect(await within(history).findByText("You added a comment")).toBeInTheDocument();
+    expect(
+      within(history).getByText(/You changed priority from \w+ to Urgent/)
+    ).toBeInTheDocument();
+  });
 });
