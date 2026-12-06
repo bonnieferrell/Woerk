@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { HttpApi } from "./api/httpApi";
 import { AppDataProvider, useAppData } from "./context/AppDataContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -11,6 +11,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { TicketsPage } from "./pages/TicketsPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { LoginPage } from "./pages/LoginPage";
+import { pageParams, readPage, replaceQuery } from "./utils/urlState";
 
 function ActivePage({ page }: { page: PageKey }) {
   switch (page) {
@@ -24,7 +25,12 @@ function ActivePage({ page }: { page: PageKey }) {
 }
 
 function AppShell() {
-  const [activePage, setActivePage] = useState<PageKey>("dashboard");
+  const [activePage, setActivePage] = useState<PageKey>(() => readPage(window.location.search));
+
+  // Keep the open tab in the URL so reloads and shared links land on it.
+  useEffect(() => {
+    replaceQuery(pageParams(activePage));
+  }, [activePage]);
   const { error, reload } = useAppData();
   const { state: auth, signOut } = useAuth();
 

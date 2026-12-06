@@ -1,12 +1,16 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import App from "./App";
 import { __failNextRequestForTests, __resetStoreForTests } from "./api/dataStore";
 
 describe("App", () => {
   beforeEach(() => {
     __resetStoreForTests(4, 6);
+  });
+
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
   });
 
   it("loads and shows the dashboard", async () => {
@@ -36,5 +40,36 @@ describe("App", () => {
     await user.click(screen.getByRole("tab", { name: "Orders" }));
     expect(await screen.findByRole("heading", { name: "Orders" })).toBeInTheDocument();
     expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "nav-tab-orders");
+  });
+
+  it("opens the tab and ticket filters named in the URL", async () => {
+    window.history.replaceState(null, "", "/?view=tickets&priority=urgent&sort=id");
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Tickets" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Priority", { selector: "#priority-filter" })).toHaveValue(
+      "urgent"
+    );
+    expect(screen.getByRole("columnheader", { name: "ID" })).toHaveAttribute(
+      "aria-sort",
+      "ascending"
+    );
+  });
+
+  it("writes the open tab and filters back to the URL", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("heading", { name: "Dashboard" });
+
+    await user.click(screen.getByRole("tab", { name: "Tickets" }));
+    await screen.findByRole("table");
+    await user.selectOptions(
+      screen.getByLabelText("Status", { selector: "#status-filter" }),
+      "open"
+    );
+    expect(window.location.search).toBe("?view=tickets&status=open");
+
+    await user.click(screen.getByRole("tab", { name: "Orders" }));
+    expect(window.location.search).toBe("?view=orders");
   });
 });

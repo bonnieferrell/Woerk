@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAppData } from "../context/AppDataContext";
 import { useToast } from "../context/ToastContext";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
@@ -23,6 +23,7 @@ import { PRIORITY_LABELS, TICKET_STATUS_LABELS } from "../utils/labels";
 import { errorMessage } from "../utils/errorMessage";
 import { downloadTextFile } from "../utils/download";
 import { ticketsToCsv } from "../utils/ticketsCsv";
+import { readTicketView, replaceQuery, ticketViewParams } from "../utils/urlState";
 
 const PAGE_SIZE = 8;
 
@@ -30,10 +31,25 @@ export function TicketsPage() {
   const { tickets, isLoading, updateTicket, bulkUpdateTicketStatus, createTicket } = useAppData();
   const { showToast } = useToast();
 
-  const [filters, setFilters] = useState<TicketFilters>(DEFAULT_TICKET_FILTERS);
+  // Filters and sort start from the URL, so shared links and reloads restore the view.
+  const [initialView] = useState(() => readTicketView(window.location.search));
+  const [filters, setFilters] = useState<TicketFilters>(initialView.filters);
   const debouncedSearch = useDebouncedValue(filters.search, 200);
   const [page, setPage] = useState(1);
-  const [sort, setSort] = useState<TicketSort>(DEFAULT_TICKET_SORT);
+  const [sort, setSort] = useState<TicketSort>(initialView.sort);
+
+  // Mirror the view into the URL (using the debounced search, so typing does
+  // not rewrite the address bar on every keystroke) and tidy up on leaving.
+  useEffect(() => {
+    replaceQuery(ticketViewParams({ filters: { ...filters, search: debouncedSearch }, sort }));
+  }, [filters, debouncedSearch, sort]);
+  useEffect(
+    () => () =>
+      replaceQuery(
+        ticketViewParams({ filters: DEFAULT_TICKET_FILTERS, sort: DEFAULT_TICKET_SORT })
+      ),
+    []
+  );
   const [activeTicketId, setActiveTicketId] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isBulkUpdating, setIsBulkUpdating] = useState(false);
