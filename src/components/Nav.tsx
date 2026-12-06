@@ -11,9 +11,12 @@ const TABS: { key: PageKey; label: string }[] = [
 interface NavProps {
   activePage: PageKey;
   onChange: (page: PageKey) => void;
+  /** The signed-in user's name, when signed in to the server. */
+  userName?: string | null;
+  onSignOut?: () => void;
 }
 
-export function Nav({ activePage, onChange }: NavProps) {
+export function Nav({ activePage, onChange, userName = null, onSignOut }: NavProps) {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // Roving tabindex (WAI-ARIA tabs pattern): only the active tab is in the
@@ -68,6 +71,16 @@ export function Nav({ activePage, onChange }: NavProps) {
           </button>
         ))}
       </div>
+      {userName && onSignOut && (
+        <div className="app-nav__user">
+          <span>
+            Signed in as <strong>{userName}</strong>
+          </span>
+          <button type="button" onClick={onSignOut}>
+            Sign out
+          </button>
+        </div>
+      )}
     </nav>
   );
 }
