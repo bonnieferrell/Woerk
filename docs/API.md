@@ -1,97 +1,95 @@
-# Data store API
+# Backend interface
 
-`src/api/dataStore.ts` is OpsDesk's simulated backend. It has no HTTP layer:
-each function below stands in for an endpoint, returns a promise that resolves
-after about 10 ms, and works on in-memory data that is regenerated on every page
-load. A real backend can replace it by keeping these signatures and errors.
+The web app talks to its backend only through `OpsDeskApi` (`src/api/types.ts`).
+Two implementations exist:
 
-Types come from `src/types.ts`; errors from `src/api/errors.ts`.
+| Implementation  | File                   | Used when                                            |
+| --------------- | ---------------------- | ---------------------------------------------------- |
+| In-memory store | `src/api/dataStore.ts` | `VITE_API_URL` is not set (demo, tests)              |
+| HTTP client     | `src/api/httpApi.ts`   | `VITE_API_URL` is set; talks to the API in `server/` |
 
-## Guarantees common to every function
+The REST API itself is specified in [`server/openapi.yaml`](../server/openapi.yaml).
+This page describes the TypeScript interface the app codes against.
 
-- Returned objects are copies. Mutating them, or the input you passed, never
-  changes the store.
-- Text fields are trimmed before they are stored.
-- A rejected call changes nothing.
-- `ValidationError` means the input was invalid. `NotFoundError` means a
-  referenced record does not exist. Both extend `Error` and carry a message
-  suitable for showing to the user.
+## Shared guarantees
 
-## Reading
+- Every function returns a promise. The in-memory store adds about 10 ms of latency
+  so loading states behave as they would over a network.
+- Returned objects are copies. Mutating them, or the input you passed, never changes
+  the backend.
+- Text is trimmed before it is stored. A rejected call changes nothing.
+- Errors are typed (`src/api/errors.ts`):
 
-| Function         | Returns             | Notes                                                                |
-| ---------------- | ------------------- | -------------------------------------------------------------------- |
-| `fetchTickets()` | `Promise<Ticket[]>` | Store order: seeded tickets by id, then newly created ones prepended |
-| `fetchOrders()`  | `Promise<Order[]>`  | Store order: seeded orders by id, then newly created ones prepended  |
+| Error                 | Meaning                                        | HTTP status it comes from              |
+| --------------------- | ---------------------------------------------- | -------------------------------------- |
+| `ValidationError`     | The input broke a rule; the message says which | 400                                    |
+| `NotFoundError`       | A referenced record does not exist             | 404                                    |
+| `AuthenticationError` | Not signed in, or the session ended            | 401                                    |
+| `ApiError`            | Anything else; has `status` and `code`         | 403, 409, 429, 5xx, network (status 0) |
 
-## Tickets
+## Operations
 
-### `createTicket(input: NewTicketInput): Promise<Ticket>`
+| Function                               | Returns           | Notes                                                                                        |
+| -------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------- |
+| `fetchTickets()`                       | `Ticket[]`        | All tickets (the HTTP client follows every page).                                            |
+| `fetchOrders()`                        | `Order[]`         | All orders.                                                                                  |
+| `createTicket(input: NewTicketInput)`  | `Ticket`          | Assigns the next `TCK-<n>` id; records a `created` event.                                    |
+| `updateTicket(id, patch: TicketPatch)` | `Ticket`          | Any of status, priority, assignee (`null` or blank unassigns). Unchanged values are a no-op. |
+| `updateTicketStatus(id, status)`       | `Ticket`          | Shorthand for `updateTicket(id, { status })`.                                                |
+| `bulkUpdateTicketStatus(ids, status)`  | `Ticket[]`        | All-or-nothing: an unknown id rejects with `NotFoundError`.                                  |
+| `deleteTicket(id)`                     | `void`            | Removes comments and history too. The server allows admins only. Ids are never reused.       |
+| `createOrder(input: NewOrderInput)`    | `Order`           | The total is computed from the items, in whole cents.                                        |
+| `updateOrderStatus(id, status)`        | `Order`           |                                                                                              |
+| `fetchComments(ticketId)`              | `TicketComment[]` | Oldest first.                                                                                |
+| `addComment(ticketId, body)`           | `TicketComment`   | Moves the ticket's `updatedAt`; records a `commented` event.                                 |
+| `fetchEvents(ticketId)`                | `TicketEvent[]`   | The ticket's history, oldest first.                                                          |
 
-`NewTicketInput` is a `Ticket` without `id`, `createdAt` and `updatedAt`. The
-store assigns the next `TCK-<n>` id and sets both timestamps to now.
+### Validation rules
 
-Rejects with `ValidationError` when:
+Enforced by `src/utils/validation.ts` (forms and in-memory store) and by the server's
+pydantic models with the same limits:
 
-| Field           | Rule                                          |
-| --------------- | --------------------------------------------- |
-| `subject`       | required (not blank), at most 200 characters  |
-| `description`   | required (not blank), at most 5000 characters |
-| `status`        | one of `TICKET_STATUSES`                      |
-| `priority`      | one of `PRIORITIES`                           |
-| `linkedOrderId` | `null`, or the id of an existing order        |
+| Field                                | Rule                                                            |
+| ------------------------------------ | --------------------------------------------------------------- |
+| ticket `subject`                     | required, at most 200 characters                                |
+| ticket `description`, comment `body` | required, at most 5000 characters                               |
+| ticket `assignee`                    | at most 120 characters; blank means unassigned                  |
+| ticket `linkedOrderId`               | `null` or an existing order                                     |
+| `status`, `priority`                 | one of the values in `src/types.ts`                             |
+| order `customerName`, item `name`    | required, at most 120 characters                                |
+| order `customerEmail`                | one `@`, no spaces, a dot in the domain; at most 254 characters |
+| order `items`                        | at least one (the server allows up to 50)                       |
+| item `quantity`                      | whole number from 1 to 999                                      |
+| item `price`                         | finite number from 0 to 1,000,000                               |
 
-A blank `assignee` is stored as `null`.
+## Server-only operations (`HttpApi`)
 
-### `updateTicketStatus(ticketId: string, status: TicketStatus): Promise<Ticket>`
+The HTTP client adds:
 
-Sets the status and `updatedAt`. `ValidationError` for an unknown status;
-`NotFoundError` for an unknown ticket.
+| Function                           | Purpose                                                                           |
+| ---------------------------------- | --------------------------------------------------------------------------------- |
+| `login(email, password)`           | Returns `{ token, user }`. A wrong password is not treated as an expired session. |
+| `me()`                             | The signed-in user; used to confirm a stored session.                             |
+| `changePassword(current, next)`    | Returns a fresh `{ token, user }`; older tokens stop working.                     |
+| `listUsers()`                      | Everyone who can sign in.                                                         |
+| `createUser(input)`                | Admins only.                                                                      |
+| `updateUser(id, { name?, role? })` | Admins only; the last admin cannot be demoted (409).                              |
+| `deleteUser(id)`                   | Admins only; not yourself, not the last admin (409).                              |
 
-### `bulkUpdateTicketStatus(ticketIds: string[], status: TicketStatus): Promise<Ticket[]>`
+A 401 on any request except `login` calls the `onUnauthorized` callback, which the app
+uses to sign the user out with "Your session has expired".
 
-Sets the same status (and one shared `updatedAt`) on every listed ticket and
-returns the updated tickets. Duplicate ids are ignored. All-or-nothing: if any
-id is unknown it rejects with `NotFoundError` listing the missing ids and
-changes nothing. `ValidationError` for an unknown status.
+## In-memory store specifics
 
-## Orders
+- Seeded at start-up with 24 orders and 40 tickets from a deterministic generator
+  (`src/data/mockData.ts`); every seeded ticket starts with a `created` event.
+- There is no sign-in, so actions are attributed to a single local user named "You".
 
-### `createOrder(input: NewOrderInput): Promise<Order>`
+### Test-only helpers
 
-`NewOrderInput` is an `Order` without `id`, `createdAt` and `total`. The store
-assigns the next `ORD-<n>` id, the creation time, and computes `total` from the
-items in whole cents (`utils/orderTotals.ts`).
+Exported for tests; application code must not use them.
 
-Rejects with `ValidationError` when:
-
-| Field              | Rule                                                       |
-| ------------------ | ---------------------------------------------------------- |
-| `customerName`     | required (not blank), at most 120 characters               |
-| `customerEmail`    | one `@`, no spaces, a dot in the domain; at most 254 chars |
-| `status`           | one of `ORDER_STATUSES`                                    |
-| `items`            | at least one                                               |
-| `items[].name`     | required (not blank), at most 120 characters               |
-| `items[].quantity` | whole number from 1 to 999                                 |
-| `items[].price`    | finite number from 0 to 1,000,000                          |
-
-### `updateOrderStatus(orderId: string, status: OrderStatus): Promise<Order>`
-
-`ValidationError` for an unknown status; `NotFoundError` for an unknown order.
-
-## Test-only helpers
-
-These are exported for tests and must not be used by application code.
-
-| Function                                                  | Effect                                                                                  |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `__resetStoreForTests(orderCount = 24, ticketCount = 40)` | Regenerates the data deterministically, resets id counters and clears injected failures |
-| `__failNextRequestForTests(message?, times = 1)`          | The next `times` calls reject with `Error(message)` before doing anything               |
-
-## Context wrapper
-
-Components use the store through `useAppData()` (`src/context/AppDataContext.tsx`),
-which adds `tickets`, `orders`, `isLoading`, `error`, `reload()` and
-`getOrderById()`. Its update actions resolve to `void` and update context state
-from the store's response; on failure they reject with the store's error and
-leave state unchanged.
+| Function                                                  | Effect                                                                         |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `__resetStoreForTests(orderCount = 24, ticketCount = 40)` | Regenerates the data, resets id counters and history, clears injected failures |
+| `__failNextRequestForTests(message?, times = 1)`          | The next `times` calls reject with `Error(message)` before doing anything      |
