@@ -32,4 +32,7 @@ def create_user_command(email: str, name: str, role: str, password: str) -> None
 
 
 def init_app(app: Flask) -> None:
+    from .seed import seed_command
+
     app.cli.add_command(create_user_command)
+    app.cli.add_command(seed_command)
