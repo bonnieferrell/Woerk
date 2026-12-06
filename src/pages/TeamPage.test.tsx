@@ -21,7 +21,7 @@ function renderTeam(overrides: Partial<HttpApi> = {}) {
     })),
     deleteUser: vi.fn(async () => undefined),
     createUser: vi.fn(async (input: { email: string; name: string; role: "agent" | "admin" }) => ({
-      id: 2,
+      id: 3,
       email: input.email,
       name: input.name,
       role: input.role,
@@ -39,7 +39,7 @@ function renderTeam(overrides: Partial<HttpApi> = {}) {
 
 async function fillForm(user: ReturnType<typeof userEvent.setup>, password = "long-enough-pw") {
   await user.type(screen.getByLabelText("Name"), "Ben Okafor");
-  await user.type(screen.getByLabelText("Email"), "ben@example.com");
+  await user.type(screen.getByLabelText("Email"), "ben.okafor@example.com");
   await user.type(screen.getByLabelText("Temporary password"), password);
 }
 
@@ -48,7 +48,8 @@ describe("TeamPage", () => {
     renderTeam();
     const table = await screen.findByRole("table");
     expect(within(table).getByText("ana@example.com")).toBeInTheDocument();
-    expect(within(table).getByText("Admin")).toBeInTheDocument();
+    expect(within(table).getByLabelText("Role for Ana")).toHaveValue("admin");
+    expect(within(table).getByLabelText("Role for Ben")).toHaveValue("agent");
   });
 
   it("adds someone, shows them in the list and clears the form", async () => {
@@ -61,11 +62,13 @@ describe("TeamPage", () => {
     expect(await screen.findByText("Ben Okafor can now sign in as agent.")).toBeInTheDocument();
     expect(api.createUser).toHaveBeenCalledWith({
       name: "Ben Okafor",
-      email: "ben@example.com",
+      email: "ben.okafor@example.com",
       password: "long-enough-pw",
       role: "agent",
     });
-    expect(within(screen.getByRole("table")).getByText("ben@example.com")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table")).getByText("ben.okafor@example.com")
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toHaveValue("");
     expect(screen.getByLabelText("Temporary password")).toHaveValue("");
   });

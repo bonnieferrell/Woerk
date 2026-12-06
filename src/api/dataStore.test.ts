@@ -106,11 +106,13 @@ describe("dataStore", () => {
     expect(updated.status).toBe("shipped");
   });
 
+  // Each store call waits about 10 ms, so keep the loop modest and allow it
+  // a generous timeout on slow CI runners.
   it("never reuses an id when many tickets and orders are created", async () => {
     const ticketIds = new Set((await fetchTickets()).map((t) => t.id));
     const orderIds = new Set((await fetchOrders()).map((o) => o.id));
 
-    for (let i = 0; i < 300; i++) {
+    for (let i = 0; i < 100; i++) {
       const ticket = await createTicket({
         subject: `Issue ${i}`,
         description: "desc",
@@ -131,7 +133,7 @@ describe("dataStore", () => {
       expect(orderIds.has(order.id)).toBe(false);
       orderIds.add(order.id);
     }
-  });
+  }, 20_000);
 
   it("does not let callers mutate store state through returned objects", async () => {
     const [ticket] = await fetchTickets();

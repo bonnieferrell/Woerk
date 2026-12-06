@@ -43,14 +43,13 @@ describe("App", () => {
   });
 
   it("opens the tab and ticket filters named in the URL", async () => {
-    window.history.replaceState(null, "", "/?view=tickets&priority=urgent&sort=id");
+    // Two of the six seeded tickets are high priority, so the table renders.
+    window.history.replaceState(null, "", "/?view=tickets&priority=high&sort=id");
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Tickets" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Priority", { selector: "#priority-filter" })).toHaveValue(
-      "urgent"
-    );
-    expect(screen.getByRole("columnheader", { name: "ID" })).toHaveAttribute(
+    expect(screen.getByLabelText("Priority", { selector: "#priority-filter" })).toHaveValue("high");
+    expect(await screen.findByRole("columnheader", { name: "ID" })).toHaveAttribute(
       "aria-sort",
       "ascending"
     );
