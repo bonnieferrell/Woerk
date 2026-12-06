@@ -2,46 +2,66 @@
 
 ## Running the tests
 
+Web app (repository root):
+
 ```sh
-npm test               # run everything once (what CI runs)
-npm run test:watch     # re-run affected tests on save
-npx vitest run src/utils           # one folder
-npx vitest run -t "bulk"           # tests whose name matches
-npm run verify         # lint, typecheck, format check, tests and build
+npm test                       # everything once (what CI runs)
+npm run test:watch             # re-run affected tests on save
+npx vitest run src/utils       # one folder
+npx vitest run -t "bulk"       # tests whose name matches
+npm run verify                 # lint, typecheck, format check, tests and build
 ```
 
-Vitest runs in a jsdom environment with globals enabled; `src/test/setup.ts`
-loads the jest-dom matchers and unmounts rendered trees after each test.
+API (`server/`):
+
+```sh
+python -m pytest               # warnings are errors: unclosed connections fail the run
+python -m pytest -k tickets    # tests whose name matches
+ruff check . && ruff format --check . && mypy
+```
 
 ## What is tested where
 
-Tests live next to the code they cover.
+### Web app (42 files, 257 cases)
 
-| Kind              | Files                                                               | Approach                                                                         |
-| ----------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Pure logic        | `utils/*.test.ts`, `data/mockData.test.ts`, `api/dataStore.test.ts` | Plain function calls; no DOM                                                     |
-| Hooks and context | `hooks/*.test.ts`, `context/ToastContext.test.tsx`                  | `renderHook`, fake timers where time matters                                     |
-| Components        | `components/*.test.tsx`                                             | Render with Testing Library; interact with `user-event`; query by role and label |
-| Pages and app     | `pages/*.test.tsx`, `App.test.tsx`                                  | `renderWithProviders` with the real contexts and the real in-memory store        |
+Tests live next to the code they cover. Vitest runs them in jsdom with globals
+enabled; `src/test/setup.ts` loads the jest-dom matchers and cleans up after each
+test.
 
-Guidelines:
+| Kind              | Examples                                                                                         | Approach                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Pure logic        | `utils/*`, `data/mockData`, `api/dataStore`, `api/httpApi`, `api/session`, `build/csp`, `config` | Plain function calls. The HTTP client is tested with a fake `fetch`, the session with a fake `Storage`.                  |
+| Hooks and context | `hooks/*`, `context/ToastContext`                                                                | `renderHook`, fake timers where time matters                                                                             |
+| Components        | `components/*` (tables, rows, forms, panels, dialog, nav, toasts)                                | Testing Library queries by role and label; `user-event`                                                                  |
+| Pages and app     | `pages/*`, `App.test`, `App.auth.test`                                                           | `renderWithProviders` with the real contexts and in-memory store; sign-in flows use a stand-in server built on the store |
 
-- Query the way a user finds things: `getByRole`, `getByLabelText`, visible
-  text. Avoid test ids and CSS selectors unless there is no accessible handle.
-- Use `userEvent.setup()` rather than `fireEvent`, so focus, keyboard and
-  pointer behave as in a browser.
-- Do not mock the data store. Reset it instead, and simulate failures with the
-  hook below.
+### API (16 files, 151 tests)
+
+Each test gets a fresh SQLite file (`tests/conftest.py`). Fixtures provide an HTTP
+`client` and `agent_headers` / `admin_headers` for signed-in requests. Tests cover
+configuration, schema and migrations, validation models, error responses,
+authentication (forged, unsigned, expired and revoked tokens, rate limiting),
+password changes, user management safeguards, tickets, comments and history,
+orders, statistics, CSV export, security headers and CORS, request IDs and
+logging, the seed command, and the OpenAPI spec's agreement with the routes.
+
+## Guidelines
+
+- Query the way a user finds things: `getByRole`, `getByLabelText`, visible text.
+- Use `userEvent.setup()` rather than `fireEvent`.
+- Do not mock the data store. Reset it, and simulate failures with the hook below.
 - Every bug fix comes with a test that fails without the fix.
+- API tests go through HTTP rather than calling storage functions, unless the unit
+  is pure (money, pagination, the rate limiter).
 
-## Store helpers for tests
+## Store helpers for web-app tests
 
 ```ts
 import { __failNextRequestForTests, __resetStoreForTests } from "../api/dataStore";
 
 beforeEach(() => {
-  // Small deterministic dataset: 4 orders, 6 tickets. Also resets id
-  // counters and clears any pending injected failure.
+  // Small deterministic dataset: 4 orders, 6 tickets. Also resets id counters,
+  // comments and history, and clears any pending injected failure.
   __resetStoreForTests(4, 6);
 });
 
@@ -51,45 +71,36 @@ it("reports a failure", async () => {
 });
 ```
 
-`__failNextRequestForTests(message, times)` fails the next `times` store calls.
-An initial load makes two calls (orders and tickets in parallel), so a test that
-needs the whole load to fail can pass `times = 2`. In the browser under React
-StrictMode, effects run twice in development, so a load there makes four.
+`__failNextRequestForTests(message, times)` fails the next `times` store calls. An
+initial load makes two calls in parallel; so does opening a ticket's activity
+(comments and history).
 
-The mock data is deterministic for a given seed and reference time
-(`generateMockOrders(count, { seed, now })`), so store tests can rely on counts
-and ids without depending on test order.
-
-## Rendering helper
-
-`renderWithProviders(ui)` from `src/test/testUtils.tsx` wraps `ui` in
-`AppDataProvider` and `ToastProvider` and also renders `ToastContainer`, so a
-test can assert on the toasts its actions produce.
+`renderWithProviders(ui, { serverApi })` wraps `ui` in the auth, toast and data
+providers, in the same order as `App.tsx`, and renders the toast outlet. Without
+`serverApi` the app is in local mode (no sign-in).
 
 ## Manual checks for UI changes
 
-Automated tests run in jsdom, which has no layout or real focus rendering.
-Before merging a UI change, also check in a browser:
+jsdom has no layout and no real focus rendering. Before merging a UI change, also
+check in a browser: the flow works with the keyboard alone and focus is always
+visible; there is no sideways scrolling at 390px wide; the console shows no errors
+or React warnings; and, for anything server-related, the flow works signed in
+against the API.
 
-- the whole flow works with the keyboard alone (Tab, Shift+Tab, arrows, Enter,
-  Space, Escape) and the focus ring is always visible;
-- the layout has no sideways scrolling at a 390px-wide viewport;
-- the browser console shows no errors or React warnings.
+## Verification record for this revision
 
-## Verification status of this revision
+This revision was prepared in an offline sandbox where `npm ci` could not download
+packages (Python packages were available). What was and was not executed there:
 
-The test suite and the browser checks above were written and run as follows
-when this revision was prepared (in an offline sandbox where `npm ci` could not
-download packages):
+| Check                                                                                                                                                                                                                                                  | Result                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| API: `pytest` (151 tests), `ruff check`, `ruff format --check`, `mypy --strict`                                                                                                                                                                        | All passed, on a clean clone, with Python 3.13                                              |
+| Web app: the 139 test cases that need no DOM (utilities, both backends, session, CSP, config)                                                                                                                                                          | All passed, run under Node through a small Vitest-compatible shim                           |
+| Web app: `tsc --strict` over all of `src/`                                                                                                                                                                                                             | No errors, using stand-in declarations for React and the test libraries                     |
+| Web app: Prettier                                                                                                                                                                                                                                      | Clean                                                                                       |
+| Browser: 24 scenarios in headless Chromium (Playwright) against an esbuild bundle in demo mode, covering every fix and feature                                                                                                                         | All passed, with and without the production CSP                                             |
+| Full stack: 10 scenarios with the real Flask API and the web app in server mode (sign-in, edits recorded in the server's history, persistence across reloads, bulk updates, orders, ticket deletion, team management, password change, revoked tokens) | All passed                                                                                  |
+| Web app: the 118 Testing Library cases, ESLint, `vite build`                                                                                                                                                                                           | **Not executed there** (their packages could not be installed). CI runs them on every push. |
 
-- The pure-logic suites (`utils`, `data`, `api`; 65 tests) were executed with
-  Node through a small Vitest-compatible shim: all passed.
-- `tsc --strict` was run over all of `src/` with stand-in type declarations for
-  React and the test libraries: no errors.
-- The application was bundled with esbuild and exercised in headless Chromium
-  with Playwright (18 scenarios covering every fix: keyboard navigation, focus
-  management, selection, error paths, double submission, responsive layout,
-  and the production Content-Security-Policy): all passed.
-- The Testing Library component and page tests could not be executed there
-  (jsdom and Testing Library were not installable). They run in CI on every
-  push; check the first CI run on GitHub.
+The first CI run on GitHub is therefore the first time the Testing Library suite,
+ESLint and the Vite build run against this code; check it before merging.
