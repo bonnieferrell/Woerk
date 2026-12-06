@@ -5,6 +5,16 @@ import { TicketsPage } from "./TicketsPage";
 import { renderWithProviders } from "../test/testUtils";
 import { __failNextRequestForTests, __resetStoreForTests } from "../api/dataStore";
 
+// jsdom's Blob has no text() method, but its FileReader can read one.
+function readBlob(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
+}
+
 describe("TicketsPage", () => {
   beforeEach(() => {
     // Small, known dataset so filtering behavior is predictable per test,
@@ -227,7 +237,7 @@ describe("TicketsPage", () => {
       await user.click(screen.getByRole("button", { name: "Export CSV" }));
 
       expect(click).toHaveBeenCalledTimes(1);
-      const text = await created[0].text();
+      const text = await readBlob(created[0]);
       const lines = text
         .replace(/^\uFEFF/, "")
         .trim()
