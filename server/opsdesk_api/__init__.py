@@ -7,6 +7,7 @@ from flask.typing import ResponseReturnValue
 
 from . import db
 from .config import Settings
+from .errors import register_error_handlers
 
 
 def create_app(settings: Settings | None = None) -> Flask:
@@ -18,6 +19,7 @@ def create_app(settings: Settings | None = None) -> Flask:
     app.json.sort_keys = False  # type: ignore[attr-defined]
 
     db.init_app(app)
+    register_error_handlers(app)
 
     @app.get("/api/health")
     def health() -> ResponseReturnValue:
