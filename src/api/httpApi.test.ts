@@ -210,4 +210,12 @@ describe("createHttpApi", () => {
       "DELETE http://api.example/api/users/2",
     ]);
   });
+
+  it("deletes a ticket", async () => {
+    const { api, calls } = client([{ status: 204 }]);
+    await api.deleteTicket("TCK-1");
+    expect(`${calls[0].method} ${calls[0].url}`).toBe(
+      "DELETE http://api.example/api/tickets/TCK-1"
+    );
+  });
 });

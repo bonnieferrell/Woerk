@@ -258,4 +258,12 @@ describe("TicketsPage", () => {
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) expect(row).toHaveTextContent("Unassigned");
   });
+
+  it("does not offer deletion without an admin signed in", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TicketsPage />);
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+    await user.click(screen.getAllByRole("row")[1]);
+    expect(screen.queryByRole("button", { name: "Delete ticket" })).not.toBeInTheDocument();
+  });
 });

@@ -266,6 +266,16 @@ export async function bulkUpdateTicketStatus(
   return delay(tickets.filter((t) => idSet.has(t.id)).map(cloneTicket));
 }
 
+export async function deleteTicket(ticketId: string): Promise<void> {
+  throwIfFailureInjected();
+  requireTicket(ticketId);
+  tickets = tickets.filter((t) => t.id !== ticketId);
+  // Comments and history go with the ticket, as with ON DELETE CASCADE on the server.
+  comments = comments.filter((c) => commentTicketIds.get(c.id) !== ticketId);
+  events = events.filter((e) => eventTicketIds.get(e.id) !== ticketId);
+  await delay(undefined);
+}
+
 function requireTicket(ticketId: string): Ticket {
   const ticket = tickets.find((t) => t.id === ticketId);
   if (!ticket) throw new NotFoundError(`Ticket ${ticketId} not found`);

@@ -3,6 +3,7 @@ import {
   __failNextRequestForTests,
   __resetStoreForTests,
   addComment,
+  deleteTicket,
   fetchComments,
   fetchEvents,
   updateTicket,
@@ -339,6 +340,25 @@ describe("dataStore", () => {
       await addComment(ticket.id, "temporary");
       __resetStoreForTests(4, 5);
       expect(await fetchComments(ticket.id)).toEqual([]);
+    });
+  });
+
+  describe("deleteTicket", () => {
+    it("removes the ticket with its comments and history", async () => {
+      const [ticket] = await fetchTickets();
+      await addComment(ticket.id, "bye");
+      await deleteTicket(ticket.id);
+      expect((await fetchTickets()).some((t) => t.id === ticket.id)).toBe(false);
+      await expect(fetchComments(ticket.id)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(fetchEvents(ticket.id)).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it("rejects unknown tickets and never reuses the id", async () => {
+      await expect(deleteTicket("TCK-404")).rejects.toBeInstanceOf(NotFoundError);
+      const created = await createTicket(newTicket);
+      await deleteTicket(created.id);
+      const next = await createTicket(newTicket);
+      expect(next.id).not.toBe(created.id);
     });
   });
 });

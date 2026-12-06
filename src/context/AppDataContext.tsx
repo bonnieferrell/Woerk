@@ -32,6 +32,7 @@ interface AppDataValue {
   updateTicket: (ticketId: string, patch: TicketPatch) => Promise<void>;
   fetchComments: (ticketId: string) => Promise<TicketComment[]>;
   fetchEvents: (ticketId: string) => Promise<TicketEvent[]>;
+  deleteTicket: (ticketId: string) => Promise<void>;
   /** Posts a comment; the ticket's updatedAt moves to the comment's time. */
   addComment: (ticketId: string, body: string) => Promise<TicketComment>;
   bulkUpdateTicketStatus: (ticketIds: string[], status: TicketStatus) => Promise<void>;
@@ -105,6 +106,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     setTickets((prev) => prev.map((t) => (t.id === ticketId ? updated : t)));
   }, []);
 
+  const deleteTicket = useCallback(async (ticketId: string) => {
+    await getApi().deleteTicket(ticketId);
+    setTickets((prev) => prev.filter((t) => t.id !== ticketId));
+  }, []);
+
   const fetchComments = useCallback((ticketId: string) => getApi().fetchComments(ticketId), []);
   const fetchEvents = useCallback((ticketId: string) => getApi().fetchEvents(ticketId), []);
 
@@ -153,6 +159,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       fetchComments,
       fetchEvents,
       addComment,
+      deleteTicket,
       bulkUpdateTicketStatus: bulkUpdateTicketStatusFn,
       createOrder,
       updateOrderStatus,
@@ -170,6 +177,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       fetchComments,
       fetchEvents,
       addComment,
+      deleteTicket,
       bulkUpdateTicketStatusFn,
       createOrder,
       updateOrderStatus,

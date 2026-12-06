@@ -617,3 +617,9 @@ textarea {
   border-color: var(--color-danger);
   color: #fff;
 }
+
+.danger-zone {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}

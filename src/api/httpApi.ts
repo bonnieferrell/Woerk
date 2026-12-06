@@ -166,6 +166,9 @@ export function createHttpApi(options: HttpApiOptions): HttpApi {
       return (await request<{ tickets: Ticket[] }>("POST", "/api/tickets/bulk-status", body))
         .tickets;
     },
+    async deleteTicket(ticketId: string) {
+      await request<null>("DELETE", `/api/tickets/${id(ticketId)}`);
+    },
     async createOrder(input: NewOrderInput) {
       return (await request<{ order: Order }>("POST", "/api/orders", input)).order;
     },

@@ -25,6 +25,8 @@ export interface OpsDeskApi {
   updateTicket(ticketId: string, patch: TicketPatch): Promise<Ticket>;
   updateTicketStatus(ticketId: string, status: TicketStatus): Promise<Ticket>;
   bulkUpdateTicketStatus(ticketIds: string[], status: TicketStatus): Promise<Ticket[]>;
+  /** Removes a ticket with its comments and history (the server allows admins only). */
+  deleteTicket(ticketId: string): Promise<void>;
   createOrder(input: NewOrderInput): Promise<Order>;
   updateOrderStatus(orderId: string, status: OrderStatus): Promise<Order>;
   fetchComments(ticketId: string): Promise<TicketComment[]>;

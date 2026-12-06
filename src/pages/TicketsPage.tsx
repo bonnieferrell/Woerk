@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAppData } from "../context/AppDataContext";
 import { useToast } from "../context/ToastContext";
+import { useAuth } from "../context/AuthContext";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { useSelection } from "../hooks/useSelection";
 import { DEFAULT_TICKET_FILTERS, filterTickets, type TicketFilters } from "../utils/filterTickets";
@@ -28,7 +29,12 @@ import { readTicketView, replaceQuery, ticketViewParams } from "../utils/urlStat
 const PAGE_SIZE = 8;
 
 export function TicketsPage() {
-  const { tickets, isLoading, updateTicket, bulkUpdateTicketStatus, createTicket } = useAppData();
+  const { tickets, isLoading, updateTicket, bulkUpdateTicketStatus, createTicket, deleteTicket } =
+    useAppData();
+  const { state: auth } = useAuth();
+  // Deleting is for admins signed in to the server (who are also the only ones the API allows).
+  const canDelete = auth.status === "signed-in" && auth.user.role === "admin";
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const { showToast } = useToast();
 
   // Filters and sort start from the URL, so shared links and reloads restore the view.
@@ -131,6 +137,20 @@ export function TicketsPage() {
     return `Ticket ${ticketId} updated.`;
   }
 
+  async function confirmDelete() {
+    const ticketId = pendingDeleteId;
+    if (!ticketId) return;
+    setPendingDeleteId(null);
+    try {
+      await deleteTicket(ticketId);
+      if (activeTicketId === ticketId) setActiveTicketId(null);
+      if (selection.isSelected(ticketId)) selection.toggle(ticketId);
+      showToast(`Ticket ${ticketId} deleted.`);
+    } catch (error) {
+      showToast(`Could not delete ticket ${ticketId}: ${errorMessage(error)}`, "error");
+    }
+  }
+
   async function handleUpdate(ticketId: string, patch: TicketPatch) {
     try {
       await updateTicket(ticketId, patch);
@@ -223,7 +243,24 @@ export function TicketsPage() {
         ticket={activeTicket}
         onUpdate={handleUpdate}
         assigneeSuggestions={assigneeSuggestions}
+        onDelete={canDelete ? setPendingDeleteId : undefined}
       />
+
+      <Modal
+        title={`Delete ${pendingDeleteId ?? "ticket"}?`}
+        isOpen={pendingDeleteId !== null}
+        onClose={() => setPendingDeleteId(null)}
+      >
+        <p>The ticket, its comments and its history will be removed. This cannot be undone.</p>
+        <div className="form-actions">
+          <button type="button" onClick={() => setPendingDeleteId(null)}>
+            Keep ticket
+          </button>
+          <button type="button" className="button--danger" onClick={() => void confirmDelete()}>
+            Delete
+          </button>
+        </div>
+      </Modal>
 
       <Modal title="New ticket" isOpen={isFormOpen} onClose={() => setIsFormOpen(false)}>
         <TicketForm onSubmit={handleCreateTicket} onCancel={() => setIsFormOpen(false)} />

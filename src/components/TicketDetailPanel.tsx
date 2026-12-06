@@ -15,12 +15,15 @@ interface TicketDetailPanelProps {
   onUpdate: (ticketId: string, patch: TicketPatch) => Promise<void> | void;
   /** Known assignee names, offered as suggestions. */
   assigneeSuggestions?: string[];
+  /** Shown only when given (admins signed in to the server). */
+  onDelete?: (ticketId: string) => void;
 }
 
 export function TicketDetailPanel({
   ticket,
   onUpdate,
   assigneeSuggestions = [],
+  onDelete,
 }: TicketDetailPanelProps) {
   const { getOrderById } = useAppData();
   const suggestionsId = useId();
@@ -144,6 +147,14 @@ export function TicketDetailPanel({
       </section>
 
       <TicketActivity ticket={current} />
+
+      {onDelete && (
+        <div className="danger-zone">
+          <button type="button" className="button--danger" onClick={() => onDelete(current.id)}>
+            Delete ticket
+          </button>
+        </div>
+      )}
     </aside>
   );
 }
