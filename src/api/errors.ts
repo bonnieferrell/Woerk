@@ -14,3 +14,24 @@ export class NotFoundError extends Error {
     this.name = "NotFoundError";
   }
 }
+
+/** The request needs a signed-in user, or the session has expired. */
+export class AuthenticationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AuthenticationError";
+  }
+}
+
+/** Any other failure reported by the server (status and machine-readable code kept). */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(message: string, status: number, code: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
