@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   __failNextRequestForTests,
   __resetStoreForTests,
+  addComment,
+  fetchComments,
+  fetchEvents,
+  updateTicket,
   bulkUpdateTicketStatus,
   createOrder,
   createTicket,
@@ -233,5 +237,108 @@ describe("dataStore", () => {
     await expect(fetchTickets()).rejects.toThrow("Down");
     await expect(fetchOrders()).rejects.toThrow("Down");
     expect(await fetchTickets()).toHaveLength(5);
+  });
+
+  describe("partial ticket updates", () => {
+    it("changes only the given fields and bumps updatedAt", async () => {
+      const [before] = await fetchTickets();
+      const priority = before.priority === "urgent" ? "low" : "urgent";
+      const updated = await updateTicket(before.id, { priority, assignee: "  Ana  " });
+      expect(updated.priority).toBe(priority);
+      expect(updated.assignee).toBe("Ana");
+      expect(updated.status).toBe(before.status);
+      expect(updated.updatedAt >= before.updatedAt).toBe(true);
+    });
+
+    it("unassigns with null or a blank name", async () => {
+      const [ticket] = await fetchTickets();
+      await updateTicket(ticket.id, { assignee: "Ana" });
+      expect((await updateTicket(ticket.id, { assignee: " " })).assignee).toBeNull();
+      await updateTicket(ticket.id, { assignee: "Ana" });
+      expect((await updateTicket(ticket.id, { assignee: null })).assignee).toBeNull();
+    });
+
+    it("treats unchanged values as a no-op", async () => {
+      const [ticket] = await fetchTickets();
+      const historyBefore = await fetchEvents(ticket.id);
+      const same = await updateTicket(ticket.id, { status: ticket.status });
+      expect(same.updatedAt).toBe(ticket.updatedAt);
+      expect(await fetchEvents(ticket.id)).toHaveLength(historyBefore.length);
+    });
+
+    it("rejects empty or invalid patches and unknown tickets", async () => {
+      const [ticket] = await fetchTickets();
+      await expect(updateTicket(ticket.id, {})).rejects.toBeInstanceOf(ValidationError);
+      await expect(updateTicket(ticket.id, { priority: "nope" as never })).rejects.toBeInstanceOf(
+        ValidationError
+      );
+      await expect(updateTicket("TCK-404", { status: "closed" })).rejects.toBeInstanceOf(
+        NotFoundError
+      );
+    });
+  });
+
+  describe("history", () => {
+    it("starts with a created event for every seeded ticket", async () => {
+      for (const ticket of await fetchTickets()) {
+        const history = await fetchEvents(ticket.id);
+        expect(history[0].kind).toBe("created");
+        expect(history[0].actor).toBeNull();
+      }
+    });
+
+    it("records each change with its before and after values", async () => {
+      const created = await createTicket(newTicket);
+      await updateTicket(created.id, { status: "in_progress", priority: "high" });
+      await bulkUpdateTicketStatus([created.id], "resolved");
+      const history = (await fetchEvents(created.id)).map((e) => [e.kind, e.from, e.to]);
+      expect(history).toEqual([
+        ["created", null, "open"],
+        ["status_changed", "open", "in_progress"],
+        ["priority_changed", "low", "high"],
+        ["status_changed", "in_progress", "resolved"],
+      ]);
+    });
+
+    it("rejects unknown tickets", async () => {
+      await expect(fetchEvents("TCK-404")).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe("comments", () => {
+    it("adds trimmed comments in order, bumps updatedAt and records history", async () => {
+      const [ticket] = await fetchTickets();
+      const first = await addComment(ticket.id, "  Called the courier.  ");
+      await addComment(ticket.id, "Refund issued");
+      expect(first.body).toBe("Called the courier.");
+      expect(first.author?.name).toBe("You");
+
+      const list = await fetchComments(ticket.id);
+      expect(list.map((c) => c.body)).toEqual(["Called the courier.", "Refund issued"]);
+      const after = (await fetchTickets()).find((t) => t.id === ticket.id);
+      expect(after?.updatedAt).toBe(list[1].createdAt);
+      const kinds = (await fetchEvents(ticket.id)).map((e) => e.kind);
+      expect(kinds.filter((k) => k === "commented")).toHaveLength(2);
+    });
+
+    it("keeps comments separate per ticket", async () => {
+      const [a, b] = await fetchTickets();
+      await addComment(a.id, "for a");
+      expect(await fetchComments(b.id)).toEqual([]);
+    });
+
+    it("rejects blank comments and unknown tickets", async () => {
+      const [ticket] = await fetchTickets();
+      await expect(addComment(ticket.id, "   ")).rejects.toBeInstanceOf(ValidationError);
+      await expect(addComment("TCK-404", "x")).rejects.toBeInstanceOf(NotFoundError);
+      await expect(fetchComments("TCK-404")).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it("are cleared by a store reset", async () => {
+      const [ticket] = await fetchTickets();
+      await addComment(ticket.id, "temporary");
+      __resetStoreForTests(4, 5);
+      expect(await fetchComments(ticket.id)).toEqual([]);
+    });
   });
 });

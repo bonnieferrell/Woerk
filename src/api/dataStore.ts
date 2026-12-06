@@ -1,17 +1,24 @@
 import { generateMockOrders, generateMockTickets } from "../data/mockData";
 import type {
+  Actor,
   NewOrderInput,
   NewTicketInput,
   Order,
   OrderStatus,
   Ticket,
+  TicketComment,
+  TicketEvent,
+  TicketEventKind,
+  TicketPatch,
   TicketStatus,
 } from "../types";
 import {
   isOrderStatus,
   isTicketStatus,
+  validateComment,
   validateNewOrder,
   validateNewTicket,
+  validateTicketPatch,
 } from "../utils/validation";
 import { calculateOrderTotal } from "../utils/orderTotals";
 import { NotFoundError, ValidationError } from "./errors";
@@ -52,6 +59,53 @@ function resetIdSequences(): void {
 }
 
 resetIdSequences();
+
+// Comments and the per-ticket history (an append-only event log), mirroring
+// the server's ticket_comments and ticket_events tables.
+let comments: TicketComment[] = [];
+let events: TicketEvent[] = [];
+let nextCommentId = 1;
+let nextEventId = 1;
+// Which ticket each comment and event belongs to (kept out of the public shapes,
+// which match the API's JSON).
+let commentTicketIds = new Map<number, string>();
+let eventTicketIds = new Map<number, string>();
+
+/**
+ * The in-memory store has no sign-in, so actions taken in the browser are
+ * attributed to a single local user. Seeded history has no actor.
+ */
+export const LOCAL_ACTOR: Actor = { id: 0, name: "You" };
+
+function recordEvent(
+  ticketId: string,
+  kind: TicketEventKind,
+  from: string | null,
+  to: string | null,
+  createdAt: string,
+  actor: Actor | null
+): void {
+  const id = nextEventId++;
+  events.push({ id, kind, from, to, createdAt, actor });
+  eventTicketIds.set(id, ticketId);
+}
+
+function seedHistory(): void {
+  comments = [];
+  events = [];
+  eventTicketIds = new Map();
+  commentTicketIds = new Map();
+  nextCommentId = 1;
+  nextEventId = 1;
+  for (const ticket of tickets) {
+    recordEvent(ticket.id, "created", null, "open", ticket.createdAt, null);
+    if (ticket.status !== "open") {
+      recordEvent(ticket.id, "status_changed", "open", ticket.status, ticket.updatedAt, null);
+    }
+  }
+}
+
+seedHistory();
 
 const LATENCY_MS = 10;
 
@@ -141,18 +195,52 @@ export async function createTicket(input: NewTicketInput): Promise<Ticket> {
     updatedAt: now,
   };
   tickets = [ticket, ...tickets];
+  recordEvent(ticket.id, "created", null, ticket.status, now, LOCAL_ACTOR);
   return delay(cloneTicket(ticket));
 }
 
 export async function updateTicketStatus(ticketId: string, status: TicketStatus): Promise<Ticket> {
+  if (!isTicketStatus(status)) {
+    throwIfFailureInjected();
+    throw new ValidationError(`"${status}" is not a ticket status.`);
+  }
+  return updateTicket(ticketId, { status });
+}
+
+const PATCH_EVENTS: Record<keyof TicketPatch, TicketEventKind> = {
+  status: "status_changed",
+  priority: "priority_changed",
+  assignee: "assignee_changed",
+};
+
+/**
+ * Changes any of status, priority and assignee. Fields left out are kept;
+ * values equal to the current ones change nothing and record no history.
+ */
+export async function updateTicket(ticketId: string, patch: TicketPatch): Promise<Ticket> {
   throwIfFailureInjected();
-  if (!isTicketStatus(status)) throw new ValidationError(`"${status}" is not a ticket status.`);
+  const normalised: TicketPatch = { ...patch };
+  if (normalised.assignee !== undefined) {
+    normalised.assignee = normalised.assignee?.trim() || null;
+  }
+  const problem = validateTicketPatch(normalised);
+  if (problem) throw new ValidationError(problem);
   const existing = tickets.find((t) => t.id === ticketId);
   if (!existing) {
     throw new NotFoundError(`Ticket ${ticketId} not found`);
   }
-  const updated = { ...existing, status, updatedAt: new Date().toISOString() };
+
+  const changed = (Object.keys(normalised) as Array<keyof TicketPatch>).filter(
+    (key) => normalised[key] !== undefined && normalised[key] !== existing[key]
+  );
+  if (changed.length === 0) return delay(cloneTicket(existing));
+
+  const now = new Date().toISOString();
+  const updated: Ticket = { ...existing, ...normalised, updatedAt: now };
   tickets = tickets.map((t) => (t.id === ticketId ? updated : t));
+  for (const key of changed) {
+    recordEvent(ticketId, PATCH_EVENTS[key], existing[key], updated[key], now, LOCAL_ACTOR);
+  }
   return delay(cloneTicket(updated));
 }
 
@@ -170,8 +258,60 @@ export async function bulkUpdateTicketStatus(
     throw new NotFoundError(`Ticket(s) not found: ${missing.join(", ")}`);
   }
   const now = new Date().toISOString();
-  tickets = tickets.map((t) => (idSet.has(t.id) ? { ...t, status, updatedAt: now } : t));
+  tickets = tickets.map((t) => {
+    if (!idSet.has(t.id) || t.status === status) return t;
+    recordEvent(t.id, "status_changed", t.status, status, now, LOCAL_ACTOR);
+    return { ...t, status, updatedAt: now };
+  });
   return delay(tickets.filter((t) => idSet.has(t.id)).map(cloneTicket));
+}
+
+function requireTicket(ticketId: string): Ticket {
+  const ticket = tickets.find((t) => t.id === ticketId);
+  if (!ticket) throw new NotFoundError(`Ticket ${ticketId} not found`);
+  return ticket;
+}
+
+/** Comments on a ticket, oldest first. */
+export async function fetchComments(ticketId: string): Promise<TicketComment[]> {
+  throwIfFailureInjected();
+  requireTicket(ticketId);
+  return delay(
+    comments
+      .filter((c) => commentTicketIds.get(c.id) === ticketId)
+      .map((c) => ({ ...c, author: c.author && { ...c.author } }))
+  );
+}
+
+/** Adds a comment, bumps the ticket's updatedAt and records it in the history. */
+export async function addComment(ticketId: string, body: string): Promise<TicketComment> {
+  throwIfFailureInjected();
+  const problem = validateComment(body);
+  if (problem) throw new ValidationError(problem);
+  requireTicket(ticketId);
+  const now = new Date().toISOString();
+  const comment: TicketComment = {
+    id: nextCommentId++,
+    body: body.trim(),
+    createdAt: now,
+    author: { ...LOCAL_ACTOR },
+  };
+  comments.push(comment);
+  commentTicketIds.set(comment.id, ticketId);
+  tickets = tickets.map((t) => (t.id === ticketId ? { ...t, updatedAt: now } : t));
+  recordEvent(ticketId, "commented", null, null, now, LOCAL_ACTOR);
+  return delay({ ...comment, author: { ...LOCAL_ACTOR } });
+}
+
+/** A ticket's history, oldest first. */
+export async function fetchEvents(ticketId: string): Promise<TicketEvent[]> {
+  throwIfFailureInjected();
+  requireTicket(ticketId);
+  return delay(
+    events
+      .filter((e) => eventTicketIds.get(e.id) === ticketId)
+      .map((e) => ({ ...e, actor: e.actor && { ...e.actor } }))
+  );
 }
 
 // Exposed for tests only, to reset module-level state between test files.
@@ -179,6 +319,7 @@ export function __resetStoreForTests(orderCount = 24, ticketCount = 40): void {
   orders = generateMockOrders(orderCount);
   tickets = generateMockTickets(ticketCount, orders);
   resetIdSequences();
+  seedHistory();
   injectedFailure = null;
 }
 
