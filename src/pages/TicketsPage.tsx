@@ -11,15 +11,14 @@ import { BulkActionsBar } from "../components/BulkActionsBar";
 import { Modal } from "../components/Modal";
 import { TicketForm } from "../components/TicketForm";
 import { Pagination } from "../components/Pagination";
-import type { TicketStatus } from "../types";
-import { TICKET_STATUS_LABELS } from "../utils/labels";
+import type { TicketPatch, TicketStatus } from "../types";
+import { PRIORITY_LABELS, TICKET_STATUS_LABELS } from "../utils/labels";
 import { errorMessage } from "../utils/errorMessage";
 
 const PAGE_SIZE = 8;
 
 export function TicketsPage() {
-  const { tickets, isLoading, updateTicketStatus, bulkUpdateTicketStatus, createTicket } =
-    useAppData();
+  const { tickets, isLoading, updateTicket, bulkUpdateTicketStatus, createTicket } = useAppData();
   const { showToast } = useToast();
 
   const [filters, setFilters] = useState<TicketFilters>(DEFAULT_TICKET_FILTERS);
@@ -43,6 +42,15 @@ export function TicketsPage() {
   const safePage = Math.min(page, pageCount);
   const visibleTickets = filteredTickets.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
   const visibleIds = visibleTickets.map((t) => t.id);
+
+  // Everyone already assigned to a ticket, offered as assignee suggestions.
+  const assigneeSuggestions = useMemo(
+    () =>
+      [...new Set(tickets.map((t) => t.assignee).filter((a): a is string => a !== null))].sort(
+        (a, b) => a.localeCompare(b)
+      ),
+    [tickets]
+  );
   const someVisibleSelected = visibleIds.some((id) => selection.isSelected(id));
 
   // Selected tickets the current filters hide. Bulk actions still apply to
@@ -71,10 +79,25 @@ export function TicketsPage() {
     }
   }
 
-  async function handleStatusChange(ticketId: string, status: TicketStatus) {
+  function describePatch(ticketId: string, patch: TicketPatch): string {
+    if (patch.status) {
+      return `Ticket ${ticketId} marked ${TICKET_STATUS_LABELS[patch.status].toLowerCase()}.`;
+    }
+    if (patch.priority) {
+      return `Ticket ${ticketId} set to ${PRIORITY_LABELS[patch.priority].toLowerCase()} priority.`;
+    }
+    if (patch.assignee !== undefined) {
+      return patch.assignee
+        ? `Ticket ${ticketId} assigned to ${patch.assignee}.`
+        : `Ticket ${ticketId} unassigned.`;
+    }
+    return `Ticket ${ticketId} updated.`;
+  }
+
+  async function handleUpdate(ticketId: string, patch: TicketPatch) {
     try {
-      await updateTicketStatus(ticketId, status);
-      showToast(`Ticket ${ticketId} marked ${TICKET_STATUS_LABELS[status].toLowerCase()}.`);
+      await updateTicket(ticketId, patch);
+      showToast(describePatch(ticketId, patch));
     } catch (error) {
       showToast(`Could not update ticket ${ticketId}: ${errorMessage(error)}`, "error");
     }
@@ -140,7 +163,11 @@ export function TicketsPage() {
         <Pagination page={safePage} pageCount={pageCount} onPageChange={setPage} />
       </div>
 
-      <TicketDetailPanel ticket={activeTicket} onStatusChange={handleStatusChange} />
+      <TicketDetailPanel
+        ticket={activeTicket}
+        onUpdate={handleUpdate}
+        assigneeSuggestions={assigneeSuggestions}
+      />
 
       <Modal title="New ticket" isOpen={isFormOpen} onClose={() => setIsFormOpen(false)}>
         <TicketForm onSubmit={handleCreateTicket} onCancel={() => setIsFormOpen(false)} />

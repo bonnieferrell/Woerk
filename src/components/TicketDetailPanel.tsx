@@ -1,18 +1,35 @@
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { useAppData } from "../context/AppDataContext";
 import { formatDate } from "../utils/formatDate";
 import { formatCurrency } from "../utils/formatCurrency";
 import { StatusBadge } from "./StatusBadge";
 import { PriorityBadge } from "./PriorityBadge";
-import { TICKET_STATUSES, type Ticket } from "../types";
-import { TICKET_STATUS_LABELS } from "../utils/labels";
+import { PRIORITIES, TICKET_STATUSES, type Ticket, type TicketPatch } from "../types";
+import { PRIORITY_LABELS, TICKET_STATUS_LABELS } from "../utils/labels";
+import { LIMITS } from "../utils/validation";
 
 interface TicketDetailPanelProps {
   ticket: Ticket | null;
-  onStatusChange: (ticketId: string, status: Ticket["status"]) => void;
+  /** Applies a change; resolves when saved. Failures are reported by the caller. */
+  onUpdate: (ticketId: string, patch: TicketPatch) => Promise<void> | void;
+  /** Known assignee names, offered as suggestions. */
+  assigneeSuggestions?: string[];
 }
 
-export function TicketDetailPanel({ ticket, onStatusChange }: TicketDetailPanelProps) {
+export function TicketDetailPanel({
+  ticket,
+  onUpdate,
+  assigneeSuggestions = [],
+}: TicketDetailPanelProps) {
   const { getOrderById } = useAppData();
+  const suggestionsId = useId();
+  const [assigneeDraft, setAssigneeDraft] = useState(ticket?.assignee ?? "");
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Reset the draft whenever another ticket is opened or the saved value changes.
+  useEffect(() => {
+    setAssigneeDraft(ticket?.assignee ?? "");
+  }, [ticket?.id, ticket?.assignee]);
 
   if (!ticket) {
     return (
@@ -23,27 +40,45 @@ export function TicketDetailPanel({ ticket, onStatusChange }: TicketDetailPanelP
   }
 
   const linkedOrder = getOrderById(ticket.linkedOrderId);
+  const current = ticket;
+  const draftAssignee = assigneeDraft.trim() || null;
+  const assigneeChanged = draftAssignee !== current.assignee;
+
+  async function save(patch: TicketPatch) {
+    setIsSaving(true);
+    try {
+      await onUpdate(current.id, patch);
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  function handleAssigneeSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (assigneeChanged) void save({ assignee: draftAssignee });
+  }
 
   return (
-    <aside className="detail-panel" aria-label={`Details for ticket ${ticket.id}`}>
-      <h2>{ticket.subject}</h2>
+    <aside className="detail-panel" aria-label={`Details for ticket ${current.id}`}>
+      <h2>{current.subject}</h2>
       <p className="detail-meta">
-        {ticket.id} &middot; Created {formatDate(ticket.createdAt)}
+        {current.id} &middot; Created {formatDate(current.createdAt)}
       </p>
 
       <div className="detail-row">
-        <StatusBadge status={ticket.status} />
-        <PriorityBadge priority={ticket.priority} />
+        <StatusBadge status={current.status} />
+        <PriorityBadge priority={current.priority} />
       </div>
 
-      <p>{ticket.description}</p>
+      <p>{current.description}</p>
 
       <div className="field">
         <label htmlFor="ticket-status-select">Status</label>
         <select
           id="ticket-status-select"
-          value={ticket.status}
-          onChange={(e) => onStatusChange(ticket.id, e.target.value as Ticket["status"])}
+          value={current.status}
+          disabled={isSaving}
+          onChange={(e) => void save({ status: e.target.value as Ticket["status"] })}
         >
           {TICKET_STATUSES.map((status) => (
             <option key={status} value={status}>
@@ -52,6 +87,45 @@ export function TicketDetailPanel({ ticket, onStatusChange }: TicketDetailPanelP
           ))}
         </select>
       </div>
+
+      <div className="field">
+        <label htmlFor="ticket-priority-select">Priority</label>
+        <select
+          id="ticket-priority-select"
+          value={current.priority}
+          disabled={isSaving}
+          onChange={(e) => void save({ priority: e.target.value as Ticket["priority"] })}
+        >
+          {PRIORITIES.map((priority) => (
+            <option key={priority} value={priority}>
+              {PRIORITY_LABELS[priority]}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <form className="field assignee-form" onSubmit={handleAssigneeSubmit}>
+        <label htmlFor="ticket-assignee-input">Assignee</label>
+        <div className="inline-controls">
+          <input
+            id="ticket-assignee-input"
+            list={suggestionsId}
+            value={assigneeDraft}
+            placeholder="Unassigned"
+            maxLength={LIMITS.assigneeMaxLength}
+            autoComplete="off"
+            onChange={(e) => setAssigneeDraft(e.target.value)}
+          />
+          <datalist id={suggestionsId}>
+            {assigneeSuggestions.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+          <button type="submit" disabled={!assigneeChanged || isSaving}>
+            {draftAssignee === null && current.assignee !== null ? "Unassign" : "Save"}
+          </button>
+        </div>
+      </form>
 
       <section aria-label="Linked order">
         <h3>Linked order</h3>

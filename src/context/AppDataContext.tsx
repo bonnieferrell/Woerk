@@ -15,6 +15,7 @@ import type {
   Order,
   OrderStatus,
   Ticket,
+  TicketPatch,
   TicketStatus,
 } from "../types";
 
@@ -25,6 +26,8 @@ interface AppDataValue {
   error: string | null;
   createTicket: (input: NewTicketInput) => Promise<Ticket>;
   updateTicketStatus: (ticketId: string, status: TicketStatus) => Promise<void>;
+  /** Change any of status, priority and assignee. */
+  updateTicket: (ticketId: string, patch: TicketPatch) => Promise<void>;
   bulkUpdateTicketStatus: (ticketIds: string[], status: TicketStatus) => Promise<void>;
   createOrder: (input: NewOrderInput) => Promise<Order>;
   updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
@@ -91,6 +94,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     setTickets((prev) => prev.map((t) => (t.id === ticketId ? updated : t)));
   }, []);
 
+  const updateTicket = useCallback(async (ticketId: string, patch: TicketPatch) => {
+    const updated = await getApi().updateTicket(ticketId, patch);
+    setTickets((prev) => prev.map((t) => (t.id === ticketId ? updated : t)));
+  }, []);
+
   const bulkUpdateTicketStatusFn = useCallback(
     async (ticketIds: string[], status: TicketStatus) => {
       const updated = await getApi().bulkUpdateTicketStatus(ticketIds, status);
@@ -124,6 +132,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       error,
       createTicket,
       updateTicketStatus,
+      updateTicket,
       bulkUpdateTicketStatus: bulkUpdateTicketStatusFn,
       createOrder,
       updateOrderStatus,
@@ -137,6 +146,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       error,
       createTicket,
       updateTicketStatus,
+      updateTicket,
       bulkUpdateTicketStatusFn,
       createOrder,
       updateOrderStatus,

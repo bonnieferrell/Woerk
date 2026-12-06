@@ -145,4 +145,26 @@ describe("TicketsPage", () => {
 
     expect(await screen.findByText(/1 selected \(1 hidden by filters\)/)).toBeInTheDocument();
   });
+
+  it("changes priority and assignee from the detail panel", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TicketsPage />);
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    const row = screen.getAllByRole("row")[1];
+    await user.click(row);
+    await user.selectOptions(
+      screen.getByLabelText("Priority", { selector: "select#ticket-priority-select" }),
+      "urgent"
+    );
+    expect(await screen.findByText(/set to urgent priority/)).toBeInTheDocument();
+    expect(within(row).getByText("Urgent")).toBeInTheDocument();
+
+    const assignee = screen.getByLabelText("Assignee");
+    await user.clear(assignee);
+    await user.type(assignee, "Zoe");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/assigned to Zoe/)).toBeInTheDocument();
+    expect(within(row).getByText("Zoe")).toBeInTheDocument();
+  });
 });

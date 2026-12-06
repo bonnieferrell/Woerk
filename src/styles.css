@@ -395,3 +395,13 @@ textarea {
     left: 1rem;
   }
 }
+
+.inline-controls {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.inline-controls input {
+  flex: 1;
+  min-width: 0;
+}
