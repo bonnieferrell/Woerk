@@ -5,18 +5,30 @@ needs to meet.
 
 ## Setup
 
+Web app:
+
 1. Install Node.js 20 or newer (22 LTS recommended: `nvm use` reads `.nvmrc`).
 2. `npm ci`
 3. `npm run dev`
 
-No environment variables or credentials are needed.
+API (only needed for work on `server/` or on server-mode features):
+
+1. Install Python 3.11 or newer.
+2. `cd server && python -m venv .venv && source .venv/bin/activate`
+3. `pip install -r requirements-dev.txt`
+4. `flask --app opsdesk_api seed --password <something> && flask --app opsdesk_api run`
+5. In the root, copy `.env.example` to `.env.local` and run `npm run dev`.
+
+No credentials are needed for development.
 
 ## Workflow
 
 1. Create a branch from `main` named after the change, for example
    `fix/modal-focus` or `feat/ticket-assignee-filter`.
 2. Make focused commits (see below).
-3. Run `npm run verify` locally. It runs exactly what CI runs.
+3. Run `npm run verify` locally for the web app, and in `server/`:
+   `python -m pytest && ruff check . && ruff format --check . && mypy`.
+   Together these are exactly what CI runs.
 4. Open a pull request and fill in the template: what changed, why, and how you
    tested it. CI must pass before merging.
 
@@ -51,6 +63,20 @@ their own `style:` commit so reviews are not cluttered.
 - **Errors** from the store must be handled: show a toast for actions, or an
   in-form message for submissions. No unhandled promise rejections.
 
+## API standards
+
+- Typed throughout (`mypy --strict`); formatted and linted with ruff, including its
+  security rules.
+- Validate every request body and query string with a model in `validation.py`, and
+  keep limits in step with `src/utils/validation.ts`.
+- Raise the typed errors in `errors.py`; never return ad-hoc error JSON.
+- Use SQL parameters for every value. Anything that must be part of the SQL text
+  (such as a sort column) comes from a whitelist.
+- A schema change needs `schema.sql` **and** a new numbered entry in
+  `MIGRATIONS`, with a test that upgrades an older database.
+- Every new route must be added to `server/openapi.yaml`; `test_openapi.py` fails
+  otherwise.
+
 ## Tests
 
 - Every bug fix includes a test that fails without the fix.
@@ -58,6 +84,8 @@ their own `style:` commit so reviews are not cluttered.
   (a pure function test is better than a page test when it is enough).
 - Query by role and label, interact with `user-event`, and use the real store
   with `__resetStoreForTests` / `__failNextRequestForTests` rather than mocks.
+- API tests go through the HTTP test client with the `client`, `agent_headers` and
+  `admin_headers` fixtures; pytest treats warnings as errors.
 
 Details: [docs/TESTING.md](docs/TESTING.md).
 
