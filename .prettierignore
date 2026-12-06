@@ -2,3 +2,10 @@ node_modules
 dist
 coverage
 package-lock.json
+
+# Python tooling caches (server/)
+.pytest_cache
+.mypy_cache
+.ruff_cache
+__pycache__
+server/instance
