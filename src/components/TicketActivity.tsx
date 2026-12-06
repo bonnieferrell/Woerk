@@ -56,7 +56,13 @@ export function TicketActivity({ ticket }: { ticket: Ticket }) {
     setFormError(null);
     setIsPosting(true);
     try {
-      await addComment(ticket.id, draft);
+      const posted = await addComment(ticket.id, draft);
+      // Show the new comment straight away; a later reload replaces the list.
+      setActivity((prev) =>
+        prev.state === "ready" && !prev.comments.some((c) => c.id === posted.id)
+          ? { ...prev, comments: [...prev.comments, posted] }
+          : prev
+      );
       setDraft("");
     } catch (error) {
       setFormError(errorMessage(error, "Could not post the comment."));
