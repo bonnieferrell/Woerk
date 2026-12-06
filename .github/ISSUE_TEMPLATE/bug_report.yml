@@ -19,6 +19,15 @@ body:
         3. ...
     validations:
       required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Which set-up?
+      options:
+        - Demo (web app only, no sign-in)
+        - With the OpsDesk API (signed in)
+    validations:
+      required: true
   - type: input
     id: browser
     attributes:
