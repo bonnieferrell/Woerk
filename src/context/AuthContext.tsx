@@ -24,6 +24,8 @@ interface AuthValue {
   state: AuthState;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => void;
+  /** Server mode only: rejects (e.g. ValidationError) if the current password is wrong. */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -87,7 +89,20 @@ export function AuthProvider({ api, children }: { api: HttpApi | null; children:
 
   const signOut = useCallback(() => endSession(null), [endSession]);
 
-  const value = useMemo(() => ({ state, signIn, signOut }), [state, signIn, signOut]);
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      if (!api) return;
+      const { token, user } = await api.changePassword(currentPassword, newPassword);
+      saveSession({ token, user });
+      setState({ status: "signed-in", user });
+    },
+    [api]
+  );
+
+  const value = useMemo(
+    () => ({ state, signIn, signOut, changePassword }),
+    [state, signIn, signOut, changePassword]
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

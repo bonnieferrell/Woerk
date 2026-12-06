@@ -186,4 +186,15 @@ describe("createHttpApi", () => {
     const conflict = await api.createUser(input).catch((e: unknown) => e);
     expect((conflict as ApiError).status).toBe(409);
   });
+
+  it("changes the password and returns the fresh session", async () => {
+    const session = { token: "new", user: { id: 1 } };
+    const { api, calls } = client([{ status: 200, body: session }]);
+    expect(await api.changePassword("old-password-1", "new-password-1")).toEqual(session);
+    expect(calls[0].url).toBe("http://api.example/api/auth/password");
+    expect(calls[0].body).toEqual({
+      currentPassword: "old-password-1",
+      newPassword: "new-password-1",
+    });
+  });
 });

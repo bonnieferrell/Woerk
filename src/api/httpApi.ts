@@ -35,6 +35,11 @@ export interface NewUserInput {
 export interface HttpApi extends OpsDeskApi {
   login(email: string, password: string): Promise<{ token: string; user: CurrentUser }>;
   me(): Promise<CurrentUser>;
+  /** Returns a fresh session; tokens issued before the change stop working. */
+  changePassword(
+    currentPassword: string,
+    newPassword: string
+  ): Promise<{ token: string; user: CurrentUser }>;
   /** Everyone who can sign in. */
   listUsers(): Promise<CurrentUser[]>;
   /** Admins only (the server answers 403 otherwise). */
@@ -123,6 +128,9 @@ export function createHttpApi(options: HttpApiOptions): HttpApi {
     },
     async me() {
       return (await request<{ user: CurrentUser }>("GET", "/api/auth/me")).user;
+    },
+    async changePassword(currentPassword, newPassword) {
+      return request("POST", "/api/auth/password", { currentPassword, newPassword });
     },
     async listUsers() {
       return (await request<{ users: CurrentUser[] }>("GET", "/api/users")).users;

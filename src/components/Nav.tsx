@@ -17,6 +17,7 @@ interface NavProps {
   onSignOut?: () => void;
   /** Show the admin-only Team tab. */
   showTeam?: boolean;
+  onChangePassword?: () => void;
 }
 
 export function Nav({
@@ -25,6 +26,7 @@ export function Nav({
   userName = null,
   onSignOut,
   showTeam = false,
+  onChangePassword,
 }: NavProps) {
   const TABS = showTeam ? [...BASE_TABS, TEAM_TAB] : BASE_TABS;
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -86,6 +88,11 @@ export function Nav({
           <span>
             Signed in as <strong>{userName}</strong>
           </span>
+          {onChangePassword && (
+            <button type="button" onClick={onChangePassword}>
+              Change password
+            </button>
+          )}
           <button type="button" onClick={onSignOut}>
             Sign out
           </button>

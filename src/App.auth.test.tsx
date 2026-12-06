@@ -1,10 +1,10 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { setApi } from "./api";
 import * as store from "./api/dataStore";
-import { AuthenticationError } from "./api/errors";
+import { AuthenticationError, ValidationError } from "./api/errors";
 import type { HttpApi } from "./api/httpApi";
 import { clearSession, loadSession, saveSession } from "./api/session";
 import { notifySessionExpired } from "./api/sessionEvents";
@@ -24,6 +24,10 @@ function fakeServer(meResult: () => Promise<CurrentUser> = async () => ana): Htt
       return { token: "token-1", user: ana };
     }),
     me: vi.fn(meResult),
+    changePassword: vi.fn(async (current: string) => {
+      if (current !== PASSWORD) throw new ValidationError("Your current password is not correct.");
+      return { token: "token-2", user: ana };
+    }),
     listUsers: vi.fn(async () => [ana]),
     createUser: vi.fn(async (input) => ({
       id: 8,
@@ -134,5 +138,26 @@ describe("App in server mode", () => {
     expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Team" })).not.toBeInTheDocument();
     window.history.replaceState(null, "", "/");
+  });
+
+  it("changes the password and keeps the session with the new token", async () => {
+    saveSession({ token: "token-1", user: ana });
+    const user = userEvent.setup();
+    renderWithServer(fakeServer());
+    await screen.findByRole("heading", { name: "Dashboard" });
+
+    await user.click(screen.getByRole("button", { name: "Change password" }));
+    const dialog = screen.getByRole("dialog", { name: "Change password" });
+    await user.type(within(dialog).getByLabelText("Current password"), "nope");
+    await user.type(within(dialog).getByLabelText("New password"), "a-brand-new-password");
+    await user.type(within(dialog).getByLabelText("Repeat new password"), "a-brand-new-password");
+    await user.click(within(dialog).getByRole("button", { name: "Change password" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("not correct");
+
+    await user.type(within(dialog).getByLabelText("Current password"), PASSWORD);
+    await user.click(within(dialog).getByRole("button", { name: "Change password" }));
+    expect(await screen.findByText(/Password changed/)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(loadSession()?.token).toBe("token-2");
   });
 });
