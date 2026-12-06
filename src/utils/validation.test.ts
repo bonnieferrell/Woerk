@@ -8,7 +8,9 @@ import {
   isValidEmail,
   validateNewOrder,
   validateNewTicket,
+  validateComment,
   validateOrderItem,
+  validateTicketPatch,
 } from "./validation";
 
 const validTicket: NewTicketInput = {
@@ -127,5 +129,28 @@ describe("validateNewOrder", () => {
     expect(validateNewOrder({ ...validOrder, items: [{ ...validOrder.items[0], name: "" }] })).toBe(
       "Item name is required."
     );
+  });
+});
+
+describe("validateTicketPatch", () => {
+  it("accepts any combination of valid fields, including unassigning", () => {
+    expect(validateTicketPatch({ status: "closed" })).toBeNull();
+    expect(validateTicketPatch({ priority: "urgent", assignee: "Ana" })).toBeNull();
+    expect(validateTicketPatch({ assignee: null })).toBeNull();
+  });
+
+  it("rejects an empty patch, unknown values and long assignees", () => {
+    expect(validateTicketPatch({})).toBe("Nothing to update.");
+    expect(validateTicketPatch({ status: "nope" as never })).toBe("Status is not valid.");
+    expect(validateTicketPatch({ priority: "nope" as never })).toBe("Priority is not valid.");
+    expect(validateTicketPatch({ assignee: "x".repeat(121) })).toMatch(/at most 120/);
+  });
+});
+
+describe("validateComment", () => {
+  it("requires text and enforces the length limit", () => {
+    expect(validateComment("Looks good")).toBeNull();
+    expect(validateComment("   ")).toBe("Write a comment first.");
+    expect(validateComment("x".repeat(5001))).toMatch(/at most 5000/);
   });
 });

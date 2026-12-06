@@ -40,6 +40,53 @@ export type NewTicketInput = Omit<Ticket, "id" | "createdAt" | "updatedAt">;
  */
 export type NewOrderInput = Omit<Order, "id" | "createdAt" | "total">;
 
+/** Fields of a ticket that can be changed after creation (all optional). */
+export interface TicketPatch {
+  status?: TicketStatus;
+  priority?: Priority;
+  /** null unassigns the ticket. */
+  assignee?: string | null;
+}
+
+/** Who did something; null when it was the system or an account since deleted. */
+export interface Actor {
+  id: number;
+  name: string;
+}
+
+export interface TicketComment {
+  id: number;
+  body: string;
+  createdAt: string;
+  author: Actor | null;
+}
+
+export type TicketEventKind =
+  | "created"
+  | "status_changed"
+  | "priority_changed"
+  | "assignee_changed"
+  | "commented";
+
+/** One entry in a ticket's append-only history. */
+export interface TicketEvent {
+  id: number;
+  kind: TicketEventKind;
+  from: string | null;
+  to: string | null;
+  createdAt: string;
+  actor: Actor | null;
+}
+
+export type Role = "agent" | "admin";
+
+export interface CurrentUser {
+  id: number;
+  email: string;
+  name: string;
+  role: Role;
+}
+
 export const TICKET_STATUSES: TicketStatus[] = [
   "open",
   "in_progress",

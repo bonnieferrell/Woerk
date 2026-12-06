@@ -4,6 +4,7 @@ import {
   TICKET_STATUSES,
   type NewOrderInput,
   type NewTicketInput,
+  type TicketPatch,
   type OrderItem,
   type OrderStatus,
   type Priority,
@@ -22,6 +23,8 @@ export const LIMITS = {
   itemNameMaxLength: 120,
   maxQuantity: 999,
   maxPrice: 1_000_000,
+  assigneeMaxLength: 120,
+  commentMaxLength: 5000,
 } as const;
 
 // Deliberately simple: one "@", no whitespace, and a dot in the domain part.
@@ -90,6 +93,30 @@ export function validateNewOrder(input: NewOrderInput): string | null {
   for (const item of input.items) {
     const problem = validateOrderItem(item);
     if (problem) return problem;
+  }
+  return null;
+}
+
+/** Returns the first problem with a ticket update, or null if it is valid. */
+export function validateTicketPatch(patch: TicketPatch): string | null {
+  if (Object.keys(patch).length === 0) return "Nothing to update.";
+  if (patch.status !== undefined && !isTicketStatus(patch.status)) return "Status is not valid.";
+  if (patch.priority !== undefined && !isPriority(patch.priority)) {
+    return "Priority is not valid.";
+  }
+  if (patch.assignee !== undefined && patch.assignee !== null) {
+    if (patch.assignee.trim().length > LIMITS.assigneeMaxLength) {
+      return `Assignee must be at most ${LIMITS.assigneeMaxLength} characters.`;
+    }
+  }
+  return null;
+}
+
+/** Returns the problem with a comment body, or null if it is valid. */
+export function validateComment(body: string): string | null {
+  if (isBlank(body)) return "Write a comment first.";
+  if (body.trim().length > LIMITS.commentMaxLength) {
+    return `Comments must be at most ${LIMITS.commentMaxLength} characters.`;
   }
   return null;
 }
