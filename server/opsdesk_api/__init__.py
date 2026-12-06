@@ -1,0 +1,23 @@
+"""OpsDesk API: a Flask application backed by SQLite."""
+
+from __future__ import annotations
+
+from flask import Flask, jsonify
+from flask.typing import ResponseReturnValue
+
+from .config import Settings
+
+
+def create_app(settings: Settings | None = None) -> Flask:
+    """Application factory. Tests pass explicit settings; production reads the environment."""
+    app = Flask(__name__)
+    settings = settings or Settings.from_env()
+    app.config["OPSDESK"] = settings
+    app.config["TESTING"] = settings.testing
+    app.json.sort_keys = False  # type: ignore[attr-defined]
+
+    @app.get("/api/health")
+    def health() -> ResponseReturnValue:
+        return jsonify(status="ok"), 200
+
+    return app

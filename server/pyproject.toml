@@ -1,0 +1,28 @@
+[project]
+name = "opsdesk-api"
+version = "0.1.0"
+description = "REST API and SQLite persistence for OpsDesk"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, bugbear, pyupgrade, simplify, bandit (security), naming
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "S", "N", "RET", "PTH"]
+ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+# assert is how pytest works; fixed test passwords are not secrets.
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+packages = ["opsdesk_api"]

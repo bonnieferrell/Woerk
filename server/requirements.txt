@@ -1,0 +1,4 @@
+# Runtime dependencies for the OpsDesk API (exact pins; Dependabot updates them).
+Flask==3.1.3
+PyJWT==2.15.0
+pydantic==2.13.5
