@@ -21,6 +21,8 @@ import { Pagination } from "../components/Pagination";
 import type { TicketPatch, TicketStatus } from "../types";
 import { PRIORITY_LABELS, TICKET_STATUS_LABELS } from "../utils/labels";
 import { errorMessage } from "../utils/errorMessage";
+import { downloadTextFile } from "../utils/download";
+import { ticketsToCsv } from "../utils/ticketsCsv";
 
 const PAGE_SIZE = 8;
 
@@ -45,6 +47,12 @@ export function TicketsPage() {
     () => sortTickets(filterTickets(tickets, { ...filters, search: debouncedSearch }), sort),
     [tickets, filters, debouncedSearch, sort]
   );
+
+  function handleExport() {
+    const date = new Date().toISOString().slice(0, 10);
+    downloadTextFile(`tickets-${date}.csv`, ticketsToCsv(filteredTickets), "text/csv");
+    showToast(`Exported ${filteredTickets.length} ticket(s).`);
+  }
 
   function handleSortChange(key: TicketSortKey) {
     setSort((current) => nextSort(current, key));
@@ -147,9 +155,22 @@ export function TicketsPage() {
       <div className="page__main">
         <div className="page__header">
           <h1>Tickets</h1>
-          <button type="button" onClick={() => setIsFormOpen(true)}>
-            New ticket
-          </button>
+          <div className="page__actions">
+            <button
+              type="button"
+              onClick={handleExport}
+              disabled={filteredTickets.length === 0}
+              aria-describedby="export-hint"
+            >
+              Export CSV
+            </button>
+            <span id="export-hint" className="visually-hidden">
+              Downloads the {filteredTickets.length} tickets that match the current filters.
+            </span>
+            <button type="button" onClick={() => setIsFormOpen(true)}>
+              New ticket
+            </button>
+          </div>
         </div>
 
         <FilterBar filters={filters} onChange={handleFiltersChange} />

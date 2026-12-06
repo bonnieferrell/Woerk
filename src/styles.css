@@ -473,3 +473,9 @@ textarea {
   min-width: 0.7em;
   font-size: 0.7em;
 }
+
+.page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

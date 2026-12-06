@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TicketsPage } from "./TicketsPage";
 import { renderWithProviders } from "../test/testUtils";
 import { __failNextRequestForTests, __resetStoreForTests } from "../api/dataStore";
@@ -203,5 +203,48 @@ describe("TicketsPage", () => {
     expect(idHeader).toHaveAttribute("aria-sort", "descending");
     expect(firstId()).toBe("TCK-2005");
     expect(screen.getByRole("columnheader", { name: "Updated" })).not.toHaveAttribute("aria-sort");
+  });
+
+  describe("CSV export", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("downloads exactly the filtered tickets", async () => {
+      const created: Blob[] = [];
+      vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+        created.push(blob as Blob);
+        return "blob:tickets";
+      });
+      vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+      const user = userEvent.setup();
+      renderWithProviders(<TicketsPage />);
+      await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+      const visible = screen.getAllByRole("row").length - 1;
+
+      await user.click(screen.getByRole("button", { name: "Export CSV" }));
+
+      expect(click).toHaveBeenCalledTimes(1);
+      const text = await created[0].text();
+      const lines = text
+        .replace(/^\uFEFF/, "")
+        .trim()
+        .split("\r\n");
+      expect(lines[0]).toMatch(/^ID,Subject,Status/);
+      expect(lines).toHaveLength(visible + 1);
+      expect(await screen.findByText(`Exported ${visible} ticket(s).`)).toBeInTheDocument();
+    });
+
+    it("is disabled when nothing matches", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<TicketsPage />);
+      await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+      await user.type(screen.getByLabelText("Search tickets"), "zzz-no-match-zzz");
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled()
+      );
+    });
   });
 });
