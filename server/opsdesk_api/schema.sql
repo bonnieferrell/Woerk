@@ -8,7 +8,9 @@ CREATE TABLE IF NOT EXISTS users (
     name          TEXT    NOT NULL,
     password_hash TEXT    NOT NULL,
     role          TEXT    NOT NULL CHECK (role IN ('agent', 'admin')),
-    created_at    TEXT    NOT NULL
+    created_at    TEXT    NOT NULL,
+    -- Tokens issued before this moment are rejected (see auth.py).
+    password_changed_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS id_sequences (

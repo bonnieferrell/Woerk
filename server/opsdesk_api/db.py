@@ -15,7 +15,13 @@ from flask.cli import with_appcontext
 
 from .config import Settings
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+# Steps that bring an existing database from version N-1 to N. A brand-new
+# database gets schema.sql (always the latest shape) and skips them.
+MIGRATIONS: dict[int, tuple[str, ...]] = {
+    2: ("ALTER TABLE users ADD COLUMN password_changed_at TEXT",),
+}
 
 
 def utc_now() -> str:
@@ -65,10 +71,27 @@ def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
 
 
 def init_schema(conn: sqlite3.Connection) -> None:
-    """Create all tables if they do not exist. Safe to run repeatedly."""
-    schema = resources.files(__package__).joinpath("schema.sql").read_text(encoding="utf-8")
-    conn.executescript(schema)
-    conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+    """Create the schema, or migrate an older database to the current version.
+
+    Safe to run repeatedly. Each migration step runs in its own transaction
+    together with the version bump, so a failure leaves the database at the
+    last good version.
+    """
+    version: int = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version > SCHEMA_VERSION:
+        raise RuntimeError(
+            f"Database schema version {version} is newer than this code ({SCHEMA_VERSION})."
+        )
+    if version == 0:
+        schema = resources.files(__package__).joinpath("schema.sql").read_text(encoding="utf-8")
+        conn.executescript(schema)
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        return
+    for target in range(version + 1, SCHEMA_VERSION + 1):
+        with transaction(conn):
+            for statement in MIGRATIONS[target]:
+                conn.execute(statement)
+            conn.execute(f"PRAGMA user_version = {target}")
 
 
 def next_id(conn: sqlite3.Connection, sequence: str, prefix: str) -> str:
