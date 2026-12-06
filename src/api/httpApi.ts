@@ -1,5 +1,6 @@
 import type {
   CurrentUser,
+  Role,
   NewOrderInput,
   NewTicketInput,
   Order,
@@ -24,9 +25,20 @@ export interface HttpApiOptions {
   fetchFn?: typeof fetch;
 }
 
+export interface NewUserInput {
+  email: string;
+  name: string;
+  password: string;
+  role: Role;
+}
+
 export interface HttpApi extends OpsDeskApi {
   login(email: string, password: string): Promise<{ token: string; user: CurrentUser }>;
   me(): Promise<CurrentUser>;
+  /** Everyone who can sign in. */
+  listUsers(): Promise<CurrentUser[]>;
+  /** Admins only (the server answers 403 otherwise). */
+  createUser(input: NewUserInput): Promise<CurrentUser>;
 }
 
 interface ErrorBody {
@@ -111,6 +123,12 @@ export function createHttpApi(options: HttpApiOptions): HttpApi {
     },
     async me() {
       return (await request<{ user: CurrentUser }>("GET", "/api/auth/me")).user;
+    },
+    async listUsers() {
+      return (await request<{ users: CurrentUser[] }>("GET", "/api/users")).users;
+    },
+    async createUser(input: NewUserInput) {
+      return (await request<{ user: CurrentUser }>("POST", "/api/users", input)).user;
     },
     fetchTickets: () => fetchAll<Ticket>("/api/tickets?sort=-updatedAt"),
     fetchOrders: () => fetchAll<Order>("/api/orders"),

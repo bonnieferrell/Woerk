@@ -590,3 +590,24 @@ textarea {
 .bar--urgent {
   background: var(--color-danger);
 }
+
+.team-form-section {
+  margin-top: 2rem;
+}
+
+.team-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 28rem;
+}
+
+.team-form button {
+  align-self: flex-start;
+}
+
+.field-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}

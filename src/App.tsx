@@ -11,9 +11,10 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { TicketsPage } from "./pages/TicketsPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { LoginPage } from "./pages/LoginPage";
+import { TeamPage } from "./pages/TeamPage";
 import { pageParams, readPage, replaceQuery } from "./utils/urlState";
 
-function ActivePage({ page }: { page: PageKey }) {
+function ActivePage({ page, adminApi }: { page: PageKey; adminApi: HttpApi | null }) {
   switch (page) {
     case "dashboard":
       return <DashboardPage />;
@@ -21,18 +22,24 @@ function ActivePage({ page }: { page: PageKey }) {
       return <TicketsPage />;
     case "orders":
       return <OrdersPage />;
+    case "team":
+      return adminApi ? <TeamPage api={adminApi} /> : <DashboardPage />;
   }
 }
 
-function AppShell() {
-  const [activePage, setActivePage] = useState<PageKey>(() => readPage(window.location.search));
+function AppShell({ serverApi }: { serverApi: HttpApi | null }) {
+  const { error, reload } = useAppData();
+  const { state: auth, signOut } = useAuth();
+  // The Team tab exists only for admins signed in to the server.
+  const adminApi =
+    serverApi && auth.status === "signed-in" && auth.user.role === "admin" ? serverApi : null;
+  const [requestedPage, setActivePage] = useState<PageKey>(() => readPage(window.location.search));
+  const activePage: PageKey = requestedPage === "team" && !adminApi ? "dashboard" : requestedPage;
 
   // Keep the open tab in the URL so reloads and shared links land on it.
   useEffect(() => {
     replaceQuery(pageParams(activePage));
   }, [activePage]);
-  const { error, reload } = useAppData();
-  const { state: auth, signOut } = useAuth();
 
   return (
     <>
@@ -44,13 +51,14 @@ function AppShell() {
         onChange={setActivePage}
         userName={auth.status === "signed-in" ? auth.user.name : null}
         onSignOut={signOut}
+        showTeam={adminApi !== null}
       />
       {/* tabIndex -1 lets the skip link (and scripts) move focus here. */}
       <main id={PAGE_PANEL_ID} role="tabpanel" aria-labelledby={tabId(activePage)} tabIndex={-1}>
         {error ? (
           <LoadError message={error} onRetry={() => void reload()} />
         ) : (
-          <ActivePage page={activePage} />
+          <ActivePage page={activePage} adminApi={adminApi} />
         )}
       </main>
       <ToastContainer />
@@ -59,7 +67,7 @@ function AppShell() {
 }
 
 /** Shows the sign-in page in server mode until there is a valid session. */
-function AuthGate() {
+function AuthGate({ serverApi }: { serverApi: HttpApi | null }) {
   const { state } = useAuth();
   switch (state.status) {
     case "checking":
@@ -75,7 +83,7 @@ function AuthGate() {
       // Keyed by user so signing in as someone else starts from fresh data.
       return (
         <AppDataProvider key={state.status === "signed-in" ? state.user.id : "local"}>
-          <AppShell />
+          <AppShell serverApi={serverApi} />
         </AppDataProvider>
       );
   }
@@ -90,7 +98,7 @@ export default function App({ serverApi = null }: AppProps) {
   return (
     <AuthProvider api={serverApi}>
       <ToastProvider>
-        <AuthGate />
+        <AuthGate serverApi={serverApi} />
       </ToastProvider>
     </AuthProvider>
   );

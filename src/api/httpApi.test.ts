@@ -163,4 +163,27 @@ describe("createHttpApi", () => {
     await api.me();
     expect(calls[0].url).toBe("/api/auth/me");
   });
+
+  it("lists and creates users", async () => {
+    const ana = { id: 1, email: "ana@example.com", name: "Ana", role: "agent" };
+    const { api, calls } = client([
+      { status: 200, body: { users: [ana] } },
+      { status: 201, body: { user: ana } },
+      {
+        status: 409,
+        body: { error: { code: "conflict", message: "A user with that email already exists." } },
+      },
+    ]);
+    expect(await api.listUsers()).toEqual([ana]);
+    const input = {
+      email: "ana@example.com",
+      name: "Ana",
+      password: "long-enough-pw",
+      role: "agent" as const,
+    };
+    expect(await api.createUser(input)).toEqual(ana);
+    expect(calls[1].body).toEqual(input);
+    const conflict = await api.createUser(input).catch((e: unknown) => e);
+    expect((conflict as ApiError).status).toBe(409);
+  });
 });

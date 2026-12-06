@@ -24,6 +24,13 @@ function fakeServer(meResult: () => Promise<CurrentUser> = async () => ana): Htt
       return { token: "token-1", user: ana };
     }),
     me: vi.fn(meResult),
+    listUsers: vi.fn(async () => [ana]),
+    createUser: vi.fn(async (input) => ({
+      id: 8,
+      email: input.email,
+      name: input.name,
+      role: input.role,
+    })),
   };
 }
 
@@ -112,5 +119,20 @@ describe("App in server mode", () => {
       })
     );
     expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+  });
+
+  it("shows the Team tab to admins only", async () => {
+    saveSession({ token: "token-1", user: { ...ana, role: "admin" } });
+    renderWithServer(fakeServer(async () => ({ ...ana, role: "admin" })));
+    expect(await screen.findByRole("tab", { name: "Team" })).toBeInTheDocument();
+  });
+
+  it("hides the Team tab from agents, even via a link", async () => {
+    window.history.replaceState(null, "", "/?view=team");
+    saveSession({ token: "token-1", user: ana });
+    renderWithServer(fakeServer());
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Team" })).not.toBeInTheDocument();
+    window.history.replaceState(null, "", "/");
   });
 });

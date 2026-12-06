@@ -9,7 +9,7 @@ import type { PageKey } from "../navigation";
 // the URL falls back to the default instead of breaking the page.
 
 const SORT_KEYS: TicketSortKey[] = ["id", "subject", "status", "priority", "assignee", "updatedAt"];
-const PAGES: PageKey[] = ["dashboard", "tickets", "orders"];
+const PAGES: PageKey[] = ["dashboard", "tickets", "orders", "team"];
 
 export interface TicketView {
   filters: TicketFilters;

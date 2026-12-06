@@ -2,7 +2,7 @@
 // Nav.tsx so that component files export only components (React Fast
 // Refresh requirement, enforced by eslint-plugin-react-refresh).
 
-export type PageKey = "dashboard" | "tickets" | "orders";
+export type PageKey = "dashboard" | "tickets" | "orders" | "team";
 
 /** id of the element that holds the active page (the tab panel). */
 export const PAGE_PANEL_ID = "main-content";

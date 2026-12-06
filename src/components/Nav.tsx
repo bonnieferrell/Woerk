@@ -2,11 +2,12 @@ import { useRef, type KeyboardEvent } from "react";
 import { classNames } from "../utils/classNames";
 import { PAGE_PANEL_ID, tabId, type PageKey } from "../navigation";
 
-const TABS: { key: PageKey; label: string }[] = [
+const BASE_TABS: { key: PageKey; label: string }[] = [
   { key: "dashboard", label: "Dashboard" },
   { key: "tickets", label: "Tickets" },
   { key: "orders", label: "Orders" },
 ];
+const TEAM_TAB = { key: "team" as const, label: "Team" };
 
 interface NavProps {
   activePage: PageKey;
@@ -14,9 +15,18 @@ interface NavProps {
   /** The signed-in user's name, when signed in to the server. */
   userName?: string | null;
   onSignOut?: () => void;
+  /** Show the admin-only Team tab. */
+  showTeam?: boolean;
 }
 
-export function Nav({ activePage, onChange, userName = null, onSignOut }: NavProps) {
+export function Nav({
+  activePage,
+  onChange,
+  userName = null,
+  onSignOut,
+  showTeam = false,
+}: NavProps) {
+  const TABS = showTeam ? [...BASE_TABS, TEAM_TAB] : BASE_TABS;
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // Roving tabindex (WAI-ARIA tabs pattern): only the active tab is in the
