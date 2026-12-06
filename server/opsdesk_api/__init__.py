@@ -35,6 +35,14 @@ def create_app(settings: Settings | None = None) -> Flask:
     app.register_blueprint(ticket_routes.bp)
     app.register_blueprint(stats_routes.bp)
 
+    # The schema is idempotent, so creating it at start-up means `flask run`
+    # works on a fresh checkout without a separate init step.
+    conn = db.connect(settings.database_path)
+    try:
+        db.init_schema(conn)
+    finally:
+        conn.close()
+
     @app.get("/api/health")
     def health() -> ResponseReturnValue:
         return jsonify(status="ok"), 200
