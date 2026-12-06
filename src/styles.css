@@ -539,3 +539,54 @@ textarea {
   align-items: center;
   gap: 0.5rem;
 }
+
+.bar-list {
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: 32rem;
+}
+
+.bar-list li {
+  display: grid;
+  grid-template-columns: 5rem 1fr 2.5rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.bar-list__track {
+  height: 0.75rem;
+  background: var(--color-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.bar-list__bar {
+  display: block;
+  height: 100%;
+}
+
+.bar-list__value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bar shades step from light to dark with priority, so they also read without colour vision. */
+.bar--low {
+  background: #9db2ec;
+}
+
+.bar--medium {
+  background: #6684e0;
+}
+
+.bar--high {
+  background: var(--color-accent);
+}
+
+.bar--urgent {
+  background: var(--color-danger);
+}

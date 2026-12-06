@@ -1,54 +1,58 @@
-import { useMemo } from "react";
 import { useAppData } from "../context/AppDataContext";
-import { TICKET_STATUSES, type TicketStatus } from "../types";
-import { TICKET_STATUS_LABELS } from "../utils/labels";
+import { PRIORITIES, TICKET_STATUSES } from "../types";
+import { PRIORITY_LABELS, TICKET_STATUS_LABELS } from "../utils/labels";
+import type { TicketStats } from "../utils/ticketStats";
 
-export function DashboardSummary() {
-  const { tickets, orders } = useAppData();
-
-  // Derived during render from existing state -- this count has no reason
-  // to live in its own useState/useEffect pair, since it's fully computed
-  // from `tickets` every time `tickets` changes.
-  const countsByStatus = useMemo(() => {
-    const counts: Record<TicketStatus, number> = {
-      open: 0,
-      in_progress: 0,
-      waiting: 0,
-      resolved: 0,
-      closed: 0,
-    };
-    for (const ticket of tickets) {
-      counts[ticket.status] += 1;
-    }
-    return counts;
-  }, [tickets]);
-
-  const urgentOpenCount = useMemo(
-    () =>
-      tickets.filter(
-        (t) => t.priority === "urgent" && t.status !== "resolved" && t.status !== "closed"
-      ).length,
-    [tickets]
-  );
+export function DashboardSummary({ stats }: { stats: TicketStats }) {
+  const { orders } = useAppData();
+  const largestPriority = Math.max(1, ...PRIORITIES.map((p) => stats.openByPriority[p]));
 
   return (
-    <section aria-label="Summary">
-      <div className="stat-grid">
-        {TICKET_STATUSES.map((status) => (
-          <div key={status} className="stat-card">
-            <span className="stat-card__value">{countsByStatus[status]}</span>
-            <span className="stat-card__label">{TICKET_STATUS_LABELS[status]}</span>
+    <>
+      <section aria-label="Summary">
+        <div className="stat-grid">
+          {TICKET_STATUSES.map((status) => (
+            <div key={status} className="stat-card">
+              <span className="stat-card__value">{stats.byStatus[status]}</span>
+              <span className="stat-card__label">{TICKET_STATUS_LABELS[status]}</span>
+            </div>
+          ))}
+          <div className="stat-card stat-card--warning">
+            <span className="stat-card__value">{stats.urgentOpen}</span>
+            <span className="stat-card__label">Urgent &amp; unresolved</span>
           </div>
-        ))}
-        <div className="stat-card stat-card--warning">
-          <span className="stat-card__value">{urgentOpenCount}</span>
-          <span className="stat-card__label">Urgent &amp; unresolved</span>
+          <div className="stat-card stat-card--warning">
+            <span className="stat-card__value">{stats.unassignedOpen}</span>
+            <span className="stat-card__label">Unassigned &amp; unresolved</span>
+          </div>
+          <div className="stat-card">
+            <span className="stat-card__value">{orders.length}</span>
+            <span className="stat-card__label">Total orders</span>
+          </div>
         </div>
-        <div className="stat-card">
-          <span className="stat-card__value">{orders.length}</span>
-          <span className="stat-card__label">Total orders</span>
-        </div>
-      </div>
-    </section>
+      </section>
+
+      <section aria-labelledby="priority-breakdown-heading">
+        <h2 id="priority-breakdown-heading">Open tickets by priority</h2>
+        {/* A list of numbers first; the bars only repeat them visually. */}
+        <ul className="bar-list">
+          {[...PRIORITIES].reverse().map((priority) => {
+            const count = stats.openByPriority[priority];
+            return (
+              <li key={priority}>
+                <span className="bar-list__label">{PRIORITY_LABELS[priority]}</span>
+                <span className="bar-list__track" aria-hidden="true">
+                  <span
+                    className={`bar-list__bar bar--${priority}`}
+                    style={{ width: `${(count / largestPriority) * 100}%` }}
+                  />
+                </span>
+                <span className="bar-list__value">{count}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </>
   );
 }

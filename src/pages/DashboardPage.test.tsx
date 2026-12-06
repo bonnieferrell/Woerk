@@ -38,4 +38,28 @@ describe("DashboardPage", () => {
     renderWithProviders(<DashboardPage />);
     expect(await screen.findByText("No tickets yet.")).toBeInTheDocument();
   });
+
+  it("shows open work by priority and the tickets waiting longest", async () => {
+    renderWithProviders(<DashboardPage />);
+    await screen.findByRole("heading", { name: "Dashboard" });
+    const open = (await fetchTickets()).filter((t) =>
+      ["open", "in_progress", "waiting"].includes(t.status)
+    );
+
+    const breakdown = screen.getByRole("region", { name: "Open tickets by priority" });
+    const urgent = open.filter((t) => t.priority === "urgent").length;
+    expect(within(breakdown).getByText("Urgent").parentElement).toHaveTextContent(
+      `Urgent${urgent}`
+    );
+
+    const waiting = screen.getByRole("region", { name: "Waiting longest" });
+    const oldest = [...open].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+    expect(within(waiting).getAllByRole("listitem")[0]).toHaveTextContent(oldest.subject);
+  });
+
+  it("congratulates the team when nothing is open", async () => {
+    __resetStoreForTests(0, 0);
+    renderWithProviders(<DashboardPage />);
+    expect(await screen.findByText("No open tickets. Nice work.")).toBeInTheDocument();
+  });
 });
