@@ -25,6 +25,8 @@ def create_app(settings: Settings | None = None) -> Flask:
     cli.init_app(app)
     security.init_app(app)
     request_log.init_app(app)
+    if not settings.testing:
+        request_log.configure_logging(settings.log_level)
     app.extensions["opsdesk_login_limiter"] = make_limiter(settings)
 
     from .routes import auth as auth_routes

@@ -29,6 +29,7 @@ class Settings:
     login_attempts_per_minute: int = 10
     testing: bool = False
     require_secret_key: bool = False
+    log_level: str = "INFO"
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Settings:
@@ -48,6 +49,7 @@ class Settings:
                 env.get("OPSDESK_LOGIN_ATTEMPTS_PER_MINUTE", defaults.login_attempts_per_minute)
             ),
             require_secret_key=_bool(env.get("OPSDESK_REQUIRE_SECRET_KEY"), False),
+            log_level=env.get("OPSDESK_LOG_LEVEL", defaults.log_level).strip().upper(),
         )
         if settings.require_secret_key and "OPSDESK_SECRET_KEY" not in env:
             raise RuntimeError(
@@ -55,6 +57,8 @@ class Settings:
             )
         if len(settings.secret_key) < 32:
             raise RuntimeError("OPSDESK_SECRET_KEY must be at least 32 characters long.")
+        if settings.log_level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+            raise RuntimeError("OPSDESK_LOG_LEVEL must be DEBUG, INFO, WARNING, ERROR or CRITICAL.")
         if settings.token_ttl_minutes <= 0:
             raise RuntimeError("OPSDESK_TOKEN_TTL_MINUTES must be positive.")
         return settings

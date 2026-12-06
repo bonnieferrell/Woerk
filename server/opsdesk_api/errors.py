@@ -14,7 +14,7 @@ from flask import Flask, jsonify
 from flask.typing import ResponseReturnValue
 from werkzeug.exceptions import HTTPException
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("opsdesk.errors")
 
 
 class ApiError(Exception):

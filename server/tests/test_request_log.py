@@ -52,3 +52,19 @@ def test_internal_errors_quote_the_request_id(app: Flask) -> None:
     response = app.test_client().get("/api/_test/boom")
     request_id = response.headers["X-Request-ID"]
     assert f"(reference {request_id})" in response.get_json()["error"]["message"]
+
+
+def test_configure_logging_adds_one_handler_and_respects_existing_setup() -> None:
+    from opsdesk_api.request_log import configure_logging
+
+    logger = logging.getLogger("opsdesk")
+    saved = (logger.level, list(logger.handlers))
+    try:
+        logger.handlers.clear()
+        configure_logging("WARNING")
+        configure_logging("WARNING")
+        assert len(logger.handlers) == 1
+        assert logger.level == logging.WARNING
+    finally:
+        logger.setLevel(saved[0])
+        logger.handlers[:] = saved[1]

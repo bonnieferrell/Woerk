@@ -44,3 +44,10 @@ def test_production_mode_requires_explicit_secret() -> None:
 def test_rejects_non_positive_token_lifetime() -> None:
     with pytest.raises(RuntimeError, match="positive"):
         Settings.from_env({"OPSDESK_TOKEN_TTL_MINUTES": "0"})
+
+
+def test_log_level_is_configurable_and_validated() -> None:
+    assert Settings.from_env({}).log_level == "INFO"
+    assert Settings.from_env({"OPSDESK_LOG_LEVEL": " debug "}).log_level == "DEBUG"
+    with pytest.raises(RuntimeError, match="OPSDESK_LOG_LEVEL"):
+        Settings.from_env({"OPSDESK_LOG_LEVEL": "chatty"})

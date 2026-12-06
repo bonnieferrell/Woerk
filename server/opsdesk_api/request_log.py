@@ -21,6 +21,20 @@ def current_request_id() -> str:
     return request_id
 
 
+def configure_logging(level: str) -> None:
+    """Send OpsDesk's logs (access lines and errors) to stderr at the given level.
+
+    Only done when nothing else has configured the "opsdesk" logger, so a host
+    application or test runner keeps control of its own logging.
+    """
+    root = logging.getLogger("opsdesk")
+    root.setLevel(level)
+    if not root.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+        root.addHandler(handler)
+
+
 def init_app(app: Flask) -> None:
     @app.before_request
     def start_timer() -> None:
