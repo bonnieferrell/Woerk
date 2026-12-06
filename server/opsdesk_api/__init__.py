@@ -13,7 +13,8 @@ from .errors import register_error_handlers
 
 def create_app(settings: Settings | None = None) -> Flask:
     """Application factory. Tests pass explicit settings; production reads the environment."""
-    app = Flask(__name__)
+    # A JSON API: no static folder, so Flask does not expose a /static route.
+    app = Flask(__name__, static_folder=None)
     settings = settings or Settings.from_env()
     app.config["OPSDESK"] = settings
     app.config["TESTING"] = settings.testing
