@@ -13,14 +13,19 @@ should get an acknowledgement within a few working days.
 
 ## Scope
 
-OpsDesk is a front-end application with an in-memory, simulated backend
-(`src/api/dataStore.ts`). It stores no real customer data, uses no
-credentials and makes no network requests. Reports are most useful when they
-concern:
+OpsDesk consists of a React web app and an optional Flask API (`server/`) with
+accounts and a SQLite database. Reports are most useful when they concern:
 
-- cross-site scripting or HTML injection through ticket or order fields
-- weaknesses in the production Content-Security-Policy (`vite.config.ts`)
-- vulnerable dependencies that affect the built application
+- authentication or authorisation: token handling, role checks, the sign-in
+  rate limit, password changes, session expiry
+- injection: SQL, cross-site scripting through ticket, comment or order fields,
+  CSV formula injection in exports, log forging through request IDs
+- the production Content-Security-Policy (`src/build/csp.ts`) and the API's
+  security headers and CORS rules (`server/opsdesk_api/security.py`)
+- vulnerable dependencies that affect the built app or the API
+
+How the API is meant to be deployed securely is described in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Supported versions
 

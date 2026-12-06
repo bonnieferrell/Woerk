@@ -26,6 +26,9 @@ export default [
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
+      // TypeScript already reports undefined names, and this core rule does
+      // not know about DOM types such as RequestInit.
+      "no-undef": "off",
     },
   },
 ];

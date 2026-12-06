@@ -7,6 +7,52 @@ still `0.1.0`; the changes below have not been released under a new version.
 
 ## [Unreleased]
 
+### Added: OpsDesk API (`server/`)
+
+- Flask + SQLite REST API with request validation matching the web app, consistent
+  JSON errors, foreign keys and CHECK constraints, money in integer cents, ids that
+  are never reused, and versioned schema migrations.
+- Accounts: bearer-token sign-in with agent and admin roles, rate-limited sign-in,
+  password changes that sign out other sessions, and admin user management that
+  protects the last admin.
+- Tickets with filtering, search, sorting, pagination, partial and all-or-nothing
+  bulk updates, comments, an append-only change history, CSV export (with formula
+  neutralisation) and admin deletion; orders with server-computed totals; dashboard
+  statistics.
+- Security headers, an exact-match CORS allow-list, request IDs and an access log.
+- `flask seed`, `flask create-user` and `flask init-db` commands; `wsgi.py` for
+  production servers.
+- An OpenAPI 3.1 specification, kept in step with the routes by a test.
+- 151 pytest tests; ruff, mypy --strict and pip-audit in CI on Python 3.11 to 3.13.
+
+### Added: web app
+
+- Server mode: set `VITE_API_URL` to use the API, with a sign-in page, sign-out,
+  automatic sign-out when a session expires, and a password-change dialog. Without
+  it, the in-memory demo works exactly as before.
+- Ticket detail panel: change priority and assignee; comments; a readable history
+  of every change.
+- Ticket list: assignee filter (including Unassigned), sortable columns, CSV export,
+  and the view (tab, filters, sort) kept in the URL.
+- Orders: search, status filter, and the tickets linked to each order.
+- Dashboard: unassigned open work, open tickets by priority, tickets waiting longest.
+- Team page for admins: add people, change roles, remove accounts.
+- Admins can delete tickets after confirming.
+- Dev server proxy for `/api` and `.env.example`; production builds allow a separate
+  API origin in the CSP.
+
+### Fixed
+
+- The API's access log was silent because nothing configured Python logging; it now
+  logs at `OPSDESK_LOG_LEVEL`.
+
+### Documentation
+
+- New `server/README.md` and `docs/DEPLOYMENT.md`; architecture, backend interface,
+  testing, contributing and security guides updated for the API.
+
+## Earlier in [Unreleased]
+
 ### Fixed
 
 - The repository now contains the application source. Previously `src/` existed

@@ -1,26 +1,9 @@
 /// <reference types="vitest/config" />
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { apiOrigin, contentSecurityPolicy } from "./src/build/csp";
 
-// Content-Security-Policy for production builds. The built app loads only
-// its own hashed script and stylesheet files and makes no network requests,
-// so everything can be locked to 'self'. Applied to `vite build` only: the
-// dev server injects inline scripts for hot reloading that this would block.
-// frame-ancestors cannot be set from a <meta> tag; configure it (or
-// X-Frame-Options) as an HTTP header on whatever host serves dist/.
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "img-src 'self' data:",
-  "font-src 'self'",
-  "connect-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join("; ");
-
-function contentSecurityPolicy(): Plugin {
+function contentSecurityPolicyPlugin(policy: string): Plugin {
   return {
     name: "opsdesk:content-security-policy",
     apply: "build",
@@ -28,7 +11,7 @@ function contentSecurityPolicy(): Plugin {
       return [
         {
           tag: "meta",
-          attrs: { "http-equiv": "Content-Security-Policy", content: CONTENT_SECURITY_POLICY },
+          attrs: { "http-equiv": "Content-Security-Policy", content: policy },
           injectTo: "head-prepend",
         },
       ];
@@ -36,12 +19,28 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), contentSecurityPolicy()],
-  test: {
-    environment: "jsdom",
-    globals: true,
-    setupFiles: ["./src/test/setup.ts"],
-    css: false,
-  },
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, ".", ["VITE_", "OPSDESK_"]);
+  return {
+    plugins: [
+      react(),
+      contentSecurityPolicyPlugin(contentSecurityPolicy(apiOrigin(env.VITE_API_URL))),
+    ],
+    server: {
+      // With VITE_API_URL=/ the dev server forwards /api to the Flask API,
+      // so no CORS set-up is needed during development.
+      proxy: {
+        "/api": {
+          target: env.OPSDESK_API_PROXY_TARGET || "http://localhost:5000",
+          changeOrigin: true,
+        },
+      },
+    },
+    test: {
+      environment: "jsdom",
+      globals: true,
+      setupFiles: ["./src/test/setup.ts"],
+      css: false,
+    },
+  };
 });

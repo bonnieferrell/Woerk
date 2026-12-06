@@ -1,0 +1,50 @@
+name: Bug report
+description: Something in OpsDesk does not work as expected.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect to see instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Tickets tab
+        2. Select two tickets
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Which set-up?
+      options:
+        - Demo (web app only, no sign-in)
+        - With the OpsDesk API (signed in)
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: e.g. Firefox 140, Chrome 142
+  - type: dropdown
+    id: input-method
+    attributes:
+      label: How were you using the app?
+      options:
+        - Mouse
+        - Keyboard only
+        - Screen reader
+        - Touch screen
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console output
+      description: Anything in the browser console. Please remove any personal data first.
+      render: text

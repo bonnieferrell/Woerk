@@ -1,0 +1,853 @@
+openapi: 3.1.0
+info:
+  title: OpsDesk API
+  version: 0.1.0
+  description: |
+    REST API for OpsDesk, an internal support-ticket and order tracker.
+
+    * JSON field names are camelCase. Timestamps are ISO-8601 UTC strings
+      ending in "Z"; money is a decimal amount in US dollars (stored as cents).
+    * Every endpoint except `/api/health` and `/api/auth/login` needs a bearer
+      token from `/api/auth/login`.
+    * Every error has the same body (see `Error`). Every response carries an
+      `X-Request-ID` header that also appears in the server's access log.
+
+    `server/tests/test_openapi.py` fails if a route is added to the server
+    without being documented here, or documented here without existing.
+servers:
+  - url: http://localhost:5000
+    description: Local development (`flask --app opsdesk_api run`)
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Health
+  - name: Auth
+  - name: Users
+  - name: Tickets
+  - name: Orders
+  - name: Stats
+
+paths:
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Liveness check
+      security: []
+      responses:
+        "200":
+          description: The API is running.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in and receive a bearer token
+      description: |
+        Attempts are limited per client address and email (10 a minute by
+        default). The same 401 message is returned for an unknown email and a
+        wrong password.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { type: string, maxLength: 254 }
+                password: { type: string, maxLength: 256 }
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: The signed-in user
+      responses:
+        "200":
+          description: The user the token belongs to.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/auth/password:
+    post:
+      tags: [Auth]
+      summary: Change your password
+      description: |
+        Every token issued before the change stops working. The response holds
+        a fresh token so the calling session can continue. Wrong current
+        passwords count against the sign-in rate limit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, maxLength: 256 }
+                newPassword:
+                  type: string
+                  minLength: 10
+                  maxLength: 256
+                  description: Must differ from the current password.
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /api/users:
+    get:
+      tags: [Users]
+      summary: List everyone who can sign in
+      responses:
+        "200":
+          description: Users ordered by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users]
+                properties:
+                  users:
+                    type: array
+                    items: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Users]
+      summary: Add a user (admins only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, name, password]
+              properties:
+                email: { $ref: "#/components/schemas/Email" }
+                name: { $ref: "#/components/schemas/PersonName" }
+                password: { type: string, minLength: 10, maxLength: 256 }
+                role: { $ref: "#/components/schemas/Role" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/users/{user_id}:
+    parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema: { type: integer }
+    patch:
+      tags: [Users]
+      summary: Rename a user or change their role (admins only)
+      description: The last admin cannot be demoted (409).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                name: { $ref: "#/components/schemas/PersonName" }
+                role: { $ref: "#/components/schemas/Role" }
+      responses:
+        "200":
+          description: The updated user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Users]
+      summary: Remove a user (admins only)
+      description: |
+        Admins cannot remove themselves or the last admin (409). The user's
+        comments and history entries remain, with `author`/`actor` null.
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/tickets:
+    get:
+      tags: [Tickets]
+      summary: List tickets
+      parameters:
+        - name: status
+          in: query
+          description: Repeat or comma-separate to match any of several.
+          schema: { type: array, items: { $ref: "#/components/schemas/TicketStatus" } }
+          style: form
+          explode: true
+        - name: priority
+          in: query
+          schema: { type: array, items: { $ref: "#/components/schemas/Priority" } }
+          style: form
+          explode: true
+        - name: assignee
+          in: query
+          description: Exact name (case-insensitive). An empty value means unassigned.
+          schema: { type: string, maxLength: 120 }
+        - name: linkedOrderId
+          in: query
+          schema: { type: string, maxLength: 32 }
+        - name: q
+          in: query
+          description: Search in subject, id and assignee. LIKE wildcards are literal.
+          schema: { type: string, maxLength: 200 }
+        - name: sort
+          in: query
+          description: Prefix with "-" for descending. Priority sorts by importance, status by workflow.
+          schema:
+            type: string
+            default: -updatedAt
+            enum:
+              [
+                updatedAt,
+                -updatedAt,
+                createdAt,
+                -createdAt,
+                priority,
+                -priority,
+                status,
+                -status,
+                subject,
+                -subject,
+                id,
+                -id,
+              ]
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/PageSize" }
+      responses:
+        "200":
+          description: One page of tickets.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/PageMeta" }
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: "#/components/schemas/Ticket" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Tickets]
+      summary: Create a ticket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TicketCreate" }
+      responses:
+        "201":
+          description: Created; the Location header points at the new ticket.
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TicketEnvelope" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/tickets/export.csv:
+    get:
+      tags: [Tickets]
+      summary: Export tickets as CSV
+      description: |
+        Accepts the same filters and sort as the list endpoint and returns every
+        match (up to 10,000) as an attachment. Cells starting with = + - @ tab
+        or CR are prefixed with a quote to prevent formula injection.
+      responses:
+        "200":
+          description: CSV file.
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/tickets/bulk-status:
+    post:
+      tags: [Tickets]
+      summary: Set one status on many tickets
+      description: All-or-nothing. If any id is unknown, nothing changes (404).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ids, status]
+              properties:
+                ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items: { type: string, maxLength: 32 }
+                status: { $ref: "#/components/schemas/TicketStatus" }
+      responses:
+        "200":
+          description: The updated tickets, in request order, duplicates removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tickets]
+                properties:
+                  tickets:
+                    type: array
+                    items: { $ref: "#/components/schemas/Ticket" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/tickets/{ticket_id}:
+    parameters:
+      - { $ref: "#/components/parameters/TicketId" }
+    get:
+      tags: [Tickets]
+      summary: Get a ticket
+      responses:
+        "200":
+          description: The ticket.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TicketEnvelope" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Tickets]
+      summary: Change a ticket
+      description: |
+        Only the fields present change. `assignee: null` unassigns. Status,
+        priority and assignee changes are recorded in the ticket's events;
+        unchanged values record nothing and do not move `updatedAt`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                status: { $ref: "#/components/schemas/TicketStatus" }
+                priority: { $ref: "#/components/schemas/Priority" }
+                assignee:
+                  oneOf:
+                    - { $ref: "#/components/schemas/PersonName" }
+                    - { type: "null" }
+                subject: { $ref: "#/components/schemas/Subject" }
+                description: { $ref: "#/components/schemas/Description" }
+      responses:
+        "200":
+          description: The updated ticket.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TicketEnvelope" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Tickets]
+      summary: Delete a ticket (admins only)
+      description: Its comments and events are deleted with it. Ids are never reused.
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/tickets/{ticket_id}/comments:
+    parameters:
+      - { $ref: "#/components/parameters/TicketId" }
+    get:
+      tags: [Tickets]
+      summary: A ticket's comments, oldest first
+      responses:
+        "200":
+          description: Comments.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comments]
+                properties:
+                  comments:
+                    type: array
+                    items: { $ref: "#/components/schemas/Comment" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Tickets]
+      summary: Comment on a ticket
+      description: Attributed to the signed-in user; moves the ticket's `updatedAt`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: { $ref: "#/components/schemas/Description" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comment]
+                properties:
+                  comment: { $ref: "#/components/schemas/Comment" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/tickets/{ticket_id}/events:
+    parameters:
+      - { $ref: "#/components/parameters/TicketId" }
+    get:
+      tags: [Tickets]
+      summary: A ticket's history, oldest first
+      responses:
+        "200":
+          description: Events.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events:
+                    type: array
+                    items: { $ref: "#/components/schemas/Event" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/orders:
+    get:
+      tags: [Orders]
+      summary: List orders, newest first
+      parameters:
+        - name: status
+          in: query
+          schema: { type: array, items: { $ref: "#/components/schemas/OrderStatus" } }
+          style: form
+          explode: true
+        - name: q
+          in: query
+          description: Search in id, customer name and email.
+          schema: { type: string, maxLength: 200 }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/PageSize" }
+      responses:
+        "200":
+          description: One page of orders.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/PageMeta" }
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Orders]
+      summary: Create an order
+      description: The total is computed from the items; a client-supplied total is rejected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [customerName, customerEmail, items]
+              properties:
+                customerName: { $ref: "#/components/schemas/PersonName" }
+                customerEmail: { $ref: "#/components/schemas/Email" }
+                status: { $ref: "#/components/schemas/OrderStatus" }
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items: { $ref: "#/components/schemas/OrderItem" }
+      responses:
+        "201":
+          description: Created; the Location header points at the new order.
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderEnvelope" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/orders/{order_id}:
+    parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema: { type: string, example: ORD-1000 }
+    get:
+      tags: [Orders]
+      summary: Get an order
+      responses:
+        "200":
+          description: The order.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderEnvelope" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Orders]
+      summary: Change an order's status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: { $ref: "#/components/schemas/OrderStatus" }
+      responses:
+        "200":
+          description: The updated order.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderEnvelope" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/stats:
+    get:
+      tags: [Stats]
+      summary: Dashboard figures
+      responses:
+        "200":
+          description: Aggregates computed in SQL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tickets, orders, recentTickets]
+                properties:
+                  tickets:
+                    type: object
+                    required: [total, byStatus, byPriority, urgentOpen, unassignedOpen]
+                    properties:
+                      total: { type: integer }
+                      byStatus:
+                        type: object
+                        additionalProperties: { type: integer }
+                      byPriority:
+                        type: object
+                        additionalProperties: { type: integer }
+                      urgentOpen: { type: integer }
+                      unassignedOpen: { type: integer }
+                  orders:
+                    type: object
+                    required: [total, byStatus, revenue]
+                    properties:
+                      total: { type: integer }
+                      byStatus:
+                        type: object
+                        additionalProperties: { type: integer }
+                      revenue:
+                        type: number
+                        description: Sum of all orders except cancelled ones.
+                  recentTickets:
+                    type: array
+                    maxItems: 5
+                    items: { $ref: "#/components/schemas/Ticket" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    TicketId:
+      name: ticket_id
+      in: path
+      required: true
+      schema: { type: string, example: TCK-2000 }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+
+  responses:
+    Session:
+      description: A bearer token and the user it belongs to.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [token, user]
+            properties:
+              token: { type: string }
+              user: { $ref: "#/components/schemas/User" }
+    ValidationError:
+      description: The request was invalid. `details` lists every problem by field.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Missing, invalid or expired token (or wrong credentials on login).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Signed in, but the action needs the admin role.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: The record does not exist.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: The change conflicts with existing data (duplicate email, last admin, ...).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    TooManyRequests:
+      description: Too many sign-in attempts; `details[0].retryAfterSeconds` says when to retry.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code:
+              type: string
+              examples:
+                [
+                  validation_error,
+                  unauthorized,
+                  forbidden,
+                  not_found,
+                  conflict,
+                  too_many_requests,
+                  internal_error,
+                ]
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field: { type: [string, "null"] }
+                  message: { type: string }
+                  retryAfterSeconds: { type: integer }
+
+    PageMeta:
+      type: object
+      required: [page, pageSize, total, pageCount]
+      properties:
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+        pageCount: { type: integer, minimum: 1 }
+
+    Timestamp: { type: string, format: date-time, example: "2026-06-01T12:00:00.000Z" }
+    Role: { type: string, enum: [agent, admin], default: agent }
+    TicketStatus: { type: string, enum: [open, in_progress, waiting, resolved, closed] }
+    OrderStatus: { type: string, enum: [pending, processing, shipped, delivered, cancelled] }
+    Priority: { type: string, enum: [low, medium, high, urgent] }
+    Subject: { type: string, minLength: 1, maxLength: 200, description: Trimmed. }
+    Description: { type: string, minLength: 1, maxLength: 5000, description: Trimmed. }
+    PersonName: { type: string, minLength: 1, maxLength: 120, description: Trimmed. }
+    Email:
+      type: string
+      maxLength: 254
+      pattern: '^[^\s@]+@[^\s@]+\.[^\s@]+$'
+
+    Actor:
+      type: [object, "null"]
+      description: Who did it; null for the system or a removed user.
+      required: [id, name]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+
+    User:
+      type: object
+      required: [id, email, name, role, createdAt]
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        name: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+
+    TicketCreate:
+      type: object
+      additionalProperties: false
+      required: [subject, description]
+      properties:
+        subject: { $ref: "#/components/schemas/Subject" }
+        description: { $ref: "#/components/schemas/Description" }
+        status: { $ref: "#/components/schemas/TicketStatus" }
+        priority: { $ref: "#/components/schemas/Priority" }
+        assignee:
+          oneOf:
+            - { $ref: "#/components/schemas/PersonName" }
+            - { type: "null" }
+          description: A blank string is treated as null.
+        linkedOrderId:
+          type: [string, "null"]
+          description: Must be an existing order id.
+
+    Ticket:
+      type: object
+      required:
+        [id, subject, description, status, priority, assignee, linkedOrderId, createdAt, updatedAt]
+      properties:
+        id: { type: string, example: TCK-2000 }
+        subject: { type: string }
+        description: { type: string }
+        status: { $ref: "#/components/schemas/TicketStatus" }
+        priority: { $ref: "#/components/schemas/Priority" }
+        assignee: { type: [string, "null"] }
+        linkedOrderId: { type: [string, "null"] }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
+
+    TicketEnvelope:
+      type: object
+      required: [ticket]
+      properties:
+        ticket: { $ref: "#/components/schemas/Ticket" }
+
+    Comment:
+      type: object
+      required: [id, body, createdAt, author]
+      properties:
+        id: { type: integer }
+        body: { type: string }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        author: { $ref: "#/components/schemas/Actor" }
+
+    Event:
+      type: object
+      required: [id, kind, from, to, createdAt, actor]
+      properties:
+        id: { type: integer }
+        kind:
+          type: string
+          enum: [created, status_changed, priority_changed, assignee_changed, commented]
+        from: { type: [string, "null"] }
+        to: { type: [string, "null"] }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        actor: { $ref: "#/components/schemas/Actor" }
+
+    OrderItem:
+      type: object
+      additionalProperties: false
+      required: [sku, name, quantity, price]
+      properties:
+        sku: { type: string, minLength: 1, maxLength: 64 }
+        name: { $ref: "#/components/schemas/PersonName" }
+        quantity: { type: integer, minimum: 1, maximum: 999 }
+        price: { type: number, minimum: 0, maximum: 1000000 }
+
+    Order:
+      type: object
+      required: [id, customerName, customerEmail, status, total, createdAt, items]
+      properties:
+        id: { type: string, example: ORD-1000 }
+        customerName: { type: string }
+        customerEmail: { type: string }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        total: { type: number, description: Computed by the server from the items. }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/OrderItem" }
+
+    OrderEnvelope:
+      type: object
+      required: [order]
+      properties:
+        order: { $ref: "#/components/schemas/Order" }
