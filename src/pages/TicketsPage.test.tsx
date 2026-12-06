@@ -187,4 +187,21 @@ describe("TicketsPage", () => {
       within(history).getByText(/You changed priority from \w+ to Urgent/)
     ).toBeInTheDocument();
   });
+
+  it("sorts by a column and reverses on a second click", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TicketsPage />);
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    const idHeader = screen.getByRole("columnheader", { name: "ID" });
+    await user.click(within(idHeader).getByRole("button"));
+    expect(idHeader).toHaveAttribute("aria-sort", "ascending");
+    const firstId = () => within(screen.getAllByRole("row")[1]).getAllByRole("cell")[1].textContent;
+    expect(firstId()).toBe("TCK-2000");
+
+    await user.click(within(idHeader).getByRole("button"));
+    expect(idHeader).toHaveAttribute("aria-sort", "descending");
+    expect(firstId()).toBe("TCK-2005");
+    expect(screen.getByRole("columnheader", { name: "Updated" })).not.toHaveAttribute("aria-sort");
+  });
 });

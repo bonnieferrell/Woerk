@@ -454,3 +454,22 @@ textarea {
 .history-list li {
   font-size: 0.9rem;
 }
+
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sort-indicator {
+  display: inline-block;
+  min-width: 0.7em;
+  font-size: 0.7em;
+}

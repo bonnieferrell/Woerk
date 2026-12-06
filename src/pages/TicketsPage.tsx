@@ -4,6 +4,13 @@ import { useToast } from "../context/ToastContext";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { useSelection } from "../hooks/useSelection";
 import { DEFAULT_TICKET_FILTERS, filterTickets, type TicketFilters } from "../utils/filterTickets";
+import {
+  DEFAULT_TICKET_SORT,
+  nextSort,
+  sortTickets,
+  type TicketSort,
+  type TicketSortKey,
+} from "../utils/sortTickets";
 import { FilterBar } from "../components/FilterBar";
 import { TicketTable } from "../components/TicketTable";
 import { TicketDetailPanel } from "../components/TicketDetailPanel";
@@ -24,6 +31,7 @@ export function TicketsPage() {
   const [filters, setFilters] = useState<TicketFilters>(DEFAULT_TICKET_FILTERS);
   const debouncedSearch = useDebouncedValue(filters.search, 200);
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState<TicketSort>(DEFAULT_TICKET_SORT);
   const [activeTicketId, setActiveTicketId] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isBulkUpdating, setIsBulkUpdating] = useState(false);
@@ -34,9 +42,14 @@ export function TicketsPage() {
   // filtered/paginated view below -- filtering or paging never touches it,
   // which is what keeps a selection intact across both.
   const filteredTickets = useMemo(
-    () => filterTickets(tickets, { ...filters, search: debouncedSearch }),
-    [tickets, filters, debouncedSearch]
+    () => sortTickets(filterTickets(tickets, { ...filters, search: debouncedSearch }), sort),
+    [tickets, filters, debouncedSearch, sort]
   );
+
+  function handleSortChange(key: TicketSortKey) {
+    setSort((current) => nextSort(current, key));
+    setPage(1);
+  }
 
   const pageCount = Math.max(1, Math.ceil(filteredTickets.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
@@ -157,6 +170,8 @@ export function TicketsPage() {
           onOpen={setActiveTicketId}
           allVisibleSelected={selection.allVisibleSelected(visibleIds)}
           someVisibleSelected={someVisibleSelected}
+          sort={sort}
+          onSortChange={handleSortChange}
           onToggleSelectAll={handleToggleSelectAll}
         />
 
