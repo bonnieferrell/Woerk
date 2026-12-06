@@ -5,7 +5,8 @@ from __future__ import annotations
 from flask import Flask, jsonify
 from flask.typing import ResponseReturnValue
 
-from . import db
+from . import cli, db
+from .auth import make_limiter
 from .config import Settings
 from .errors import register_error_handlers
 
@@ -20,6 +21,12 @@ def create_app(settings: Settings | None = None) -> Flask:
 
     db.init_app(app)
     register_error_handlers(app)
+    cli.init_app(app)
+    app.extensions["opsdesk_login_limiter"] = make_limiter(settings)
+
+    from .routes import auth as auth_routes
+
+    app.register_blueprint(auth_routes.bp)
 
     @app.get("/api/health")
     def health() -> ResponseReturnValue:

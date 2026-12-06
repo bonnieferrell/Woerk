@@ -32,3 +32,19 @@ def app(settings: Settings) -> Iterator[Flask]:
 @pytest.fixture
 def client(app: Flask) -> FlaskClient:
     return app.test_client()
+
+
+@pytest.fixture
+def agent_headers(app: Flask, client: FlaskClient) -> dict[str, str]:
+    from tests.helpers import auth, make_user, token_for
+
+    make_user(app, "agent@example.com", "agent")
+    return auth(token_for(client, "agent@example.com"))
+
+
+@pytest.fixture
+def admin_headers(app: Flask, client: FlaskClient) -> dict[str, str]:
+    from tests.helpers import auth, make_user, token_for
+
+    make_user(app, "admin@example.com", "admin")
+    return auth(token_for(client, "admin@example.com"))
