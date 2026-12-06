@@ -26,9 +26,11 @@ def create_app(settings: Settings | None = None) -> Flask:
 
     from .routes import auth as auth_routes
     from .routes import orders as order_routes
+    from .routes import tickets as ticket_routes
 
     app.register_blueprint(auth_routes.bp)
     app.register_blueprint(order_routes.bp)
+    app.register_blueprint(ticket_routes.bp)
 
     @app.get("/api/health")
     def health() -> ResponseReturnValue:
