@@ -65,7 +65,17 @@ def _user_from_request() -> User:
     user = get_user(get_db(), user_id)
     if user is None:
         raise UnauthorizedError("Invalid authentication token.")
+    if user.password_changed_at is not None and _issued_before(payload, user.password_changed_at):
+        # Changing a password signs out every session that used the old one.
+        raise UnauthorizedError("Your session has expired. Sign in again.")
     return user
+
+
+def _issued_before(payload: dict[str, Any], changed_at: str) -> bool:
+    """True if the token predates the password change (compared in whole seconds,
+    as JWT iat has second precision, so a token issued in the same second survives)."""
+    changed = datetime.fromisoformat(changed_at.replace("Z", "+00:00"))
+    return int(payload["iat"]) < int(changed.timestamp())
 
 
 def current_user() -> User:

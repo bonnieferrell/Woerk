@@ -126,6 +126,17 @@ class LoginRequest(ApiModel):
     password: Annotated[str, StringConstraints(min_length=1, max_length=256)]
 
 
+class PasswordChange(ApiModel):
+    current_password: Annotated[str, StringConstraints(min_length=1, max_length=256)]
+    new_password: Annotated[str, StringConstraints(min_length=10, max_length=256)]
+
+    @model_validator(mode="after")
+    def _must_differ(self) -> PasswordChange:
+        if self.current_password == self.new_password:
+            raise ValueError("The new password must be different from the current one.")
+        return self
+
+
 class UserCreate(ApiModel):
     email: Email
     name: PersonName

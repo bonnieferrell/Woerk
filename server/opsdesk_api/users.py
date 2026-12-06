@@ -23,6 +23,7 @@ class User:
     name: str
     role: str
     created_at: str
+    password_changed_at: str | None = None
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -41,6 +42,7 @@ def _row_to_user(row: sqlite3.Row) -> User:
         name=row["name"],
         role=row["role"],
         created_at=row["created_at"],
+        password_changed_at=row["password_changed_at"],
     )
 
 
@@ -85,3 +87,18 @@ def authenticate(conn: sqlite3.Connection, email: str, password: str) -> User | 
     if not check_password_hash(row["password_hash"], password):
         return None
     return _row_to_user(row)
+
+
+def change_password(
+    conn: sqlite3.Connection, user_id: int, current_password: str, new_password: str
+) -> bool:
+    """Set a new password if the current one is right. Returns False if it is not."""
+    row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+    if row is None or not check_password_hash(row["password_hash"], current_password):
+        return False
+    with transaction(conn):
+        conn.execute(
+            "UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?",
+            (generate_password_hash(new_password), utc_now(), user_id),
+        )
+    return True

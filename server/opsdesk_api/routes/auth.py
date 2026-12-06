@@ -15,9 +15,9 @@ from ..auth import (
     role_required,
 )
 from ..db import get_db
-from ..errors import UnauthorizedError
-from ..users import authenticate, create_user, list_users
-from ..validation import LoginRequest, UserCreate, parse
+from ..errors import InvalidRequestError, UnauthorizedError
+from ..users import authenticate, change_password, create_user, get_user, list_users
+from ..validation import LoginRequest, PasswordChange, UserCreate, parse
 
 bp = Blueprint("auth", __name__, url_prefix="/api")
 
@@ -38,6 +38,23 @@ def login() -> ResponseReturnValue:
 @login_required
 def me() -> ResponseReturnValue:
     return jsonify(user=current_user().to_json())
+
+
+@bp.post("/auth/password")
+@login_required
+def password() -> ResponseReturnValue:
+    """Change the signed-in user's password. Other sessions are signed out; this one
+    receives a fresh token so it can carry on."""
+    body = parse(PasswordChange, json_body())
+    user = current_user()
+    check_login_rate(limiter_for_app(), user.email)  # no brute-forcing the current password
+    if not change_password(get_db(), user.id, body.current_password, body.new_password):
+        raise InvalidRequestError(
+            "Your current password is not correct.",
+            details=[{"field": "currentPassword", "message": "incorrect"}],
+        )
+    refreshed = get_user(get_db(), user.id) or user
+    return jsonify(token=issue_token(refreshed), user=refreshed.to_json())
 
 
 @bp.get("/users")
