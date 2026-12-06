@@ -159,7 +159,15 @@ class TicketQuery(ApiModel):
     linked_order_id: TicketId | None = None
     sort: TicketSort = "-updatedAt"
     page: Annotated[int, Field(ge=1)] = 1
-    page_size: Annotated[int, Field(ge=1, le=100)] = 25
+    page_size: Annotated[int, Field(ge=1, le=10_000)] = 25
+
+    @model_validator(mode="after")
+    def _cap_page_size(self) -> TicketQuery:
+        # Only the CSV export may ask for more than 100 rows at once; it builds
+        # its query internally, so anything coming from a client is capped.
+        if self.page_size > 100 and "page_size" in self.model_fields_set:
+            raise ValueError("pageSize must be at most 100.")
+        return self
 
 
 class OrderQuery(ApiModel):

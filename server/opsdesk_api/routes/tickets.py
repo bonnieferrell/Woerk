@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request
 from flask.typing import ResponseReturnValue
 
 from ..auth import current_user, json_body, login_required, role_required
 from ..db import get_db
+from ..export import tickets_csv
 from ..tickets import (
     add_comment,
     bulk_update_status,
@@ -36,6 +37,18 @@ bp = Blueprint("tickets", __name__, url_prefix="/api/tickets")
 def index() -> ResponseReturnValue:
     query = parse_query(TicketQuery, request.args, ("status", "priority"))
     return jsonify(list_tickets(get_db(), query).to_json())
+
+
+@bp.get("/export.csv")
+@login_required
+def export_csv() -> ResponseReturnValue:
+    """The filtered ticket list (same query parameters as the index) as CSV."""
+    query = parse_query(TicketQuery, request.args, ("status", "priority"))
+    return Response(
+        tickets_csv(get_db(), query),
+        mimetype="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="tickets.csv"'},
+    )
 
 
 @bp.post("")
