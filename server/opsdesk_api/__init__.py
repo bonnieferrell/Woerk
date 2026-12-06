@@ -25,8 +25,10 @@ def create_app(settings: Settings | None = None) -> Flask:
     app.extensions["opsdesk_login_limiter"] = make_limiter(settings)
 
     from .routes import auth as auth_routes
+    from .routes import orders as order_routes
 
     app.register_blueprint(auth_routes.bp)
+    app.register_blueprint(order_routes.bp)
 
     @app.get("/api/health")
     def health() -> ResponseReturnValue:
