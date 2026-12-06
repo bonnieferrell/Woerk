@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterTickets, DEFAULT_TICKET_FILTERS } from "./filterTickets";
+import { filterTickets, DEFAULT_TICKET_FILTERS, UNASSIGNED } from "./filterTickets";
 import type { Ticket } from "../types";
 
 function makeTicket(overrides: Partial<Ticket>): Ticket {
@@ -59,6 +59,7 @@ describe("filterTickets", () => {
       search: "item",
       status: "open",
       priority: "urgent",
+      assignee: "all",
     });
     expect(result.map((t) => t.id)).toEqual(["TCK-3"]);
   });
@@ -66,5 +67,24 @@ describe("filterTickets", () => {
   it("returns an empty array when nothing matches", () => {
     const result = filterTickets(tickets, { ...DEFAULT_TICKET_FILTERS, search: "nonexistent" });
     expect(result).toHaveLength(0);
+  });
+
+  it("filters by assignee name", () => {
+    const result = filterTickets(tickets, { ...DEFAULT_TICKET_FILTERS, assignee: "Amara" });
+    expect(result.map((t) => t.id)).toEqual(["TCK-2"]);
+  });
+
+  it("filters to unassigned tickets", () => {
+    const result = filterTickets(tickets, { ...DEFAULT_TICKET_FILTERS, assignee: UNASSIGNED });
+    expect(result.map((t) => t.id)).toEqual(["TCK-1", "TCK-3"]);
+  });
+
+  it("combines the assignee filter with the others", () => {
+    const result = filterTickets(tickets, {
+      ...DEFAULT_TICKET_FILTERS,
+      assignee: UNASSIGNED,
+      priority: "urgent",
+    });
+    expect(result.map((t) => t.id)).toEqual(["TCK-3"]);
   });
 });

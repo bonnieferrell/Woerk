@@ -247,4 +247,15 @@ describe("TicketsPage", () => {
       );
     });
   });
+
+  it("filters by assignee, including unassigned tickets", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TicketsPage />);
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    await user.selectOptions(screen.getByLabelText("Assigned to"), "Unassigned");
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row).toHaveTextContent("Unassigned");
+  });
 });

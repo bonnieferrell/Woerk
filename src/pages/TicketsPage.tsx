@@ -173,7 +173,11 @@ export function TicketsPage() {
           </div>
         </div>
 
-        <FilterBar filters={filters} onChange={handleFiltersChange} />
+        <FilterBar
+          filters={filters}
+          onChange={handleFiltersChange}
+          assignees={assigneeSuggestions}
+        />
 
         <BulkActionsBar
           selectedCount={selection.count}
