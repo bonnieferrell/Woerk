@@ -16,8 +16,16 @@ from ..auth import (
 )
 from ..db import get_db
 from ..errors import InvalidRequestError, UnauthorizedError
-from ..users import authenticate, change_password, create_user, get_user, list_users
-from ..validation import LoginRequest, PasswordChange, UserCreate, parse
+from ..users import (
+    authenticate,
+    change_password,
+    create_user,
+    delete_user,
+    get_user,
+    list_users,
+    update_user,
+)
+from ..validation import LoginRequest, PasswordChange, UserCreate, UserUpdate, parse
 
 bp = Blueprint("auth", __name__, url_prefix="/api")
 
@@ -72,3 +80,18 @@ def users_create() -> ResponseReturnValue:
         get_db(), email=body.email, name=body.name, password=body.password, role=body.role
     )
     return jsonify(user=user.to_json()), 201
+
+
+@bp.patch("/users/<int:user_id>")
+@role_required("admin")
+def users_update(user_id: int) -> ResponseReturnValue:
+    body = parse(UserUpdate, json_body())
+    user = update_user(get_db(), user_id, name=body.name, role=body.role)
+    return jsonify(user=user.to_json())
+
+
+@bp.delete("/users/<int:user_id>")
+@role_required("admin")
+def users_delete(user_id: int) -> ResponseReturnValue:
+    delete_user(get_db(), user_id, acting_user_id=current_user().id)
+    return "", 204

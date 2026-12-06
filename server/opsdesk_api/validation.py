@@ -126,6 +126,17 @@ class LoginRequest(ApiModel):
     password: Annotated[str, StringConstraints(min_length=1, max_length=256)]
 
 
+class UserUpdate(ApiModel):
+    name: PersonName | None = None
+    role: Role | None = None
+
+    @model_validator(mode="after")
+    def _at_least_one_field(self) -> UserUpdate:
+        if self.name is None and self.role is None:
+            raise ValueError("Provide a name or a role to change.")
+        return self
+
+
 class PasswordChange(ApiModel):
     current_password: Annotated[str, StringConstraints(min_length=1, max_length=256)]
     new_password: Annotated[str, StringConstraints(min_length=10, max_length=256)]

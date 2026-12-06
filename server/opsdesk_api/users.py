@@ -9,7 +9,7 @@ from typing import Any
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .db import transaction, utc_now
-from .errors import ConflictError
+from .errors import ConflictError, NotFoundError
 
 # Compared against when the email is unknown, so a failed login takes the same
 # time whether or not the account exists (no user enumeration by timing).
@@ -102,3 +102,44 @@ def change_password(
             (generate_password_hash(new_password), utc_now(), user_id),
         )
     return True
+
+
+def _admin_count(conn: sqlite3.Connection) -> int:
+    count: int = conn.execute("SELECT COUNT(*) FROM users WHERE role = 'admin'").fetchone()[0]
+    return count
+
+
+def update_user(
+    conn: sqlite3.Connection, user_id: int, *, name: str | None = None, role: str | None = None
+) -> User:
+    """Rename a user or change their role. The last admin cannot be demoted."""
+    with transaction(conn):
+        current = get_user(conn, user_id)
+        if current is None:
+            raise NotFoundError(f"User {user_id} not found.")
+        if role is not None and role != current.role:
+            if current.role == "admin" and _admin_count(conn) == 1:
+                raise ConflictError(
+                    "OpsDesk needs at least one admin; make someone else an admin first.",
+                    details=[{"field": "role", "message": "last admin"}],
+                )
+            conn.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+        if name is not None:
+            conn.execute("UPDATE users SET name = ? WHERE id = ?", (name, user_id))
+    updated = get_user(conn, user_id)
+    if updated is None:  # pragma: no cover - checked inside the transaction
+        raise NotFoundError(f"User {user_id} not found.")
+    return updated
+
+
+def delete_user(conn: sqlite3.Connection, user_id: int, *, acting_user_id: int) -> None:
+    """Remove a user. Their comments and history entries stay, without an author."""
+    if user_id == acting_user_id:
+        raise ConflictError("You cannot remove your own account.")
+    with transaction(conn):
+        current = get_user(conn, user_id)
+        if current is None:
+            raise NotFoundError(f"User {user_id} not found.")
+        if current.role == "admin" and _admin_count(conn) == 1:
+            raise ConflictError("OpsDesk needs at least one admin.")
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
