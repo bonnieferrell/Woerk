@@ -44,6 +44,10 @@ export interface HttpApi extends OpsDeskApi {
   listUsers(): Promise<CurrentUser[]>;
   /** Admins only (the server answers 403 otherwise). */
   createUser(input: NewUserInput): Promise<CurrentUser>;
+  /** Admins only. The server refuses to demote the last admin (409). */
+  updateUser(userId: number, changes: { name?: string; role?: Role }): Promise<CurrentUser>;
+  /** Admins only. Cannot remove yourself or the last admin (409). */
+  deleteUser(userId: number): Promise<void>;
 }
 
 interface ErrorBody {
@@ -137,6 +141,12 @@ export function createHttpApi(options: HttpApiOptions): HttpApi {
     },
     async createUser(input: NewUserInput) {
       return (await request<{ user: CurrentUser }>("POST", "/api/users", input)).user;
+    },
+    async updateUser(userId, changes) {
+      return (await request<{ user: CurrentUser }>("PATCH", `/api/users/${userId}`, changes)).user;
+    },
+    async deleteUser(userId) {
+      await request<null>("DELETE", `/api/users/${userId}`);
     },
     fetchTickets: () => fetchAll<Ticket>("/api/tickets?sort=-updatedAt"),
     fetchOrders: () => fetchAll<Order>("/api/orders"),

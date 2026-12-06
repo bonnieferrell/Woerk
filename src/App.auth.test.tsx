@@ -29,6 +29,8 @@ function fakeServer(meResult: () => Promise<CurrentUser> = async () => ana): Htt
       return { token: "token-2", user: ana };
     }),
     listUsers: vi.fn(async () => [ana]),
+    updateUser: vi.fn(async (_id: number, changes) => ({ ...ana, ...changes })),
+    deleteUser: vi.fn(async () => undefined),
     createUser: vi.fn(async (input) => ({
       id: 8,
       email: input.email,

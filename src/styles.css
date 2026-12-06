@@ -611,3 +611,9 @@ textarea {
   font-size: 0.85rem;
   color: var(--color-muted);
 }
+
+.button--danger {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: #fff;
+}

@@ -9,10 +9,17 @@ import type { HttpApi } from "../api/httpApi";
 import type { CurrentUser } from "../types";
 
 const ana: CurrentUser = { id: 1, email: "ana@example.com", name: "Ana", role: "admin" };
+const ben: CurrentUser = { id: 2, email: "ben@example.com", name: "Ben", role: "agent" };
 
 function renderTeam(overrides: Partial<HttpApi> = {}) {
   const api = {
-    listUsers: vi.fn(async () => [ana]),
+    listUsers: vi.fn(async () => [ana, ben]),
+    updateUser: vi.fn(async (id: number, changes: { role?: "agent" | "admin" }) => ({
+      ...ben,
+      id,
+      ...changes,
+    })),
+    deleteUser: vi.fn(async () => undefined),
     createUser: vi.fn(async (input: { email: string; name: string; role: "agent" | "admin" }) => ({
       id: 2,
       email: input.email,
@@ -23,7 +30,7 @@ function renderTeam(overrides: Partial<HttpApi> = {}) {
   } as unknown as HttpApi;
   render(
     <ToastProvider>
-      <TeamPage api={api} />
+      <TeamPage api={api} currentUserId={ana.id} />
       <ToastContainer />
     </ToastProvider>
   );
@@ -94,5 +101,51 @@ describe("TeamPage", () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("table")).toBeInTheDocument();
+  });
+
+  it("changes someone's role", async () => {
+    const { api, user } = renderTeam();
+    await screen.findByRole("table");
+    await user.selectOptions(screen.getByLabelText("Role for Ben"), "admin");
+    expect(await screen.findByText("Ben is now admin.")).toBeInTheDocument();
+    expect(api.updateUser).toHaveBeenCalledWith(2, { role: "admin" });
+    expect(screen.getByLabelText("Role for Ben")).toHaveValue("admin");
+  });
+
+  it("reports a refused role change and keeps the old role", async () => {
+    const { user } = renderTeam({
+      updateUser: vi.fn(async () => {
+        throw new ApiError("OpsDesk needs at least one admin.", 409, "conflict");
+      }),
+    });
+    await screen.findByRole("table");
+    await user.selectOptions(screen.getByLabelText("Role for Ana"), "agent");
+    expect(
+      await screen.findByText(/Could not change Ana's role: OpsDesk needs at least one admin/)
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Role for Ana")).toHaveValue("admin");
+  });
+
+  it("removes someone after confirmation, but never offers to remove yourself", async () => {
+    const { api, user } = renderTeam();
+    const table = await screen.findByRole("table");
+    expect(within(table).getAllByRole("button", { name: /Remove/ })).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Remove Ben" }));
+    const dialog = screen.getByRole("dialog", { name: "Remove Ben?" });
+    await user.click(within(dialog).getByRole("button", { name: "Keep" }));
+    expect(api.deleteUser).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Remove Ben" }));
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Remove Ben?" })).getByRole("button", {
+        name: "Remove",
+      })
+    );
+    expect(await screen.findByText("Ben can no longer sign in.")).toBeInTheDocument();
+    expect(api.deleteUser).toHaveBeenCalledWith(2);
+    expect(
+      within(screen.getByRole("table")).queryByText("ben@example.com")
+    ).not.toBeInTheDocument();
   });
 });

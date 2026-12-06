@@ -197,4 +197,17 @@ describe("createHttpApi", () => {
       newPassword: "new-password-1",
     });
   });
+
+  it("updates and deletes users", async () => {
+    const { api, calls } = client([
+      { status: 200, body: { user: { id: 2, role: "admin" } } },
+      { status: 204 },
+    ]);
+    expect((await api.updateUser(2, { role: "admin" })).role).toBe("admin");
+    await api.deleteUser(2);
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      "PATCH http://api.example/api/users/2",
+      "DELETE http://api.example/api/users/2",
+    ]);
+  });
 });

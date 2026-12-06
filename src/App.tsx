@@ -17,7 +17,15 @@ import { LoginPage } from "./pages/LoginPage";
 import { TeamPage } from "./pages/TeamPage";
 import { pageParams, readPage, replaceQuery } from "./utils/urlState";
 
-function ActivePage({ page, adminApi }: { page: PageKey; adminApi: HttpApi | null }) {
+function ActivePage({
+  page,
+  adminApi,
+  currentUserId,
+}: {
+  page: PageKey;
+  adminApi: HttpApi | null;
+  currentUserId: number | null;
+}) {
   switch (page) {
     case "dashboard":
       return <DashboardPage />;
@@ -26,7 +34,11 @@ function ActivePage({ page, adminApi }: { page: PageKey; adminApi: HttpApi | nul
     case "orders":
       return <OrdersPage />;
     case "team":
-      return adminApi ? <TeamPage api={adminApi} /> : <DashboardPage />;
+      return adminApi && currentUserId !== null ? (
+        <TeamPage api={adminApi} currentUserId={currentUserId} />
+      ) : (
+        <DashboardPage />
+      );
   }
 }
 
@@ -64,7 +76,11 @@ function AppShell({ serverApi }: { serverApi: HttpApi | null }) {
         {error ? (
           <LoadError message={error} onRetry={() => void reload()} />
         ) : (
-          <ActivePage page={activePage} adminApi={adminApi} />
+          <ActivePage
+            page={activePage}
+            adminApi={adminApi}
+            currentUserId={auth.status === "signed-in" ? auth.user.id : null}
+          />
         )}
       </main>
       <Modal

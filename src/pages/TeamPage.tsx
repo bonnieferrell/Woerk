@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
+import { Modal } from "../components/Modal";
 import type { HttpApi } from "../api/httpApi";
 import { useToast } from "../context/ToastContext";
 import type { CurrentUser, Role } from "../types";
@@ -11,7 +12,13 @@ const ROLE_LABELS: Record<Role, string> = { agent: "Agent", admin: "Admin" };
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready" };
 
 /** Admin-only: who can sign in, and a form to add someone. */
-export function TeamPage({ api }: { api: HttpApi }) {
+interface TeamPageProps {
+  api: HttpApi;
+  /** The signed-in admin, who cannot remove their own account. */
+  currentUserId: number;
+}
+
+export function TeamPage({ api, currentUserId }: TeamPageProps) {
   const { showToast } = useToast();
   const [users, setUsers] = useState<CurrentUser[]>([]);
   const [load, setLoad] = useState<Load>({ state: "loading" });
@@ -24,6 +31,37 @@ export function TeamPage({ api }: { api: HttpApi }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const formErrorId = useId();
+  const [pendingRemoval, setPendingRemoval] = useState<CurrentUser | null>(null);
+  const [busyUserId, setBusyUserId] = useState<number | null>(null);
+
+  async function handleRoleChange(member: CurrentUser, nextRole: Role) {
+    setBusyUserId(member.id);
+    try {
+      const updated = await api.updateUser(member.id, { role: nextRole });
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      showToast(`${updated.name} is now ${ROLE_LABELS[updated.role].toLowerCase()}.`);
+    } catch (error) {
+      showToast(`Could not change ${member.name}'s role: ${errorMessage(error)}`, "error");
+    } finally {
+      setBusyUserId(null);
+    }
+  }
+
+  async function confirmRemoval() {
+    const member = pendingRemoval;
+    if (!member) return;
+    setPendingRemoval(null);
+    setBusyUserId(member.id);
+    try {
+      await api.deleteUser(member.id);
+      setUsers((prev) => prev.filter((u) => u.id !== member.id));
+      showToast(`${member.name} can no longer sign in.`);
+    } catch (error) {
+      showToast(`Could not remove ${member.name}: ${errorMessage(error)}`, "error");
+    } finally {
+      setBusyUserId(null);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -112,14 +150,41 @@ export function TeamPage({ api }: { api: HttpApi }) {
                 <th scope="col">Name</th>
                 <th scope="col">Email</th>
                 <th scope="col">Role</th>
+                <th scope="col">
+                  <span className="visually-hidden">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {users.map((user) => (
                 <tr key={user.id}>
-                  <td>{user.name}</td>
+                  <td>
+                    {user.name}
+                    {user.id === currentUserId && <span className="detail-meta"> (you)</span>}
+                  </td>
                   <td>{user.email}</td>
-                  <td>{ROLE_LABELS[user.role]}</td>
+                  <td>
+                    <select
+                      aria-label={`Role for ${user.name}`}
+                      value={user.role}
+                      disabled={busyUserId === user.id}
+                      onChange={(e) => void handleRoleChange(user, e.target.value as Role)}
+                    >
+                      <option value="agent">Agent</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                  </td>
+                  <td>
+                    {user.id !== currentUserId && (
+                      <button
+                        type="button"
+                        disabled={busyUserId === user.id}
+                        onClick={() => setPendingRemoval(user)}
+                      >
+                        Remove<span className="visually-hidden"> {user.name}</span>
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -186,6 +251,25 @@ export function TeamPage({ api }: { api: HttpApi }) {
           </button>
         </form>
       </section>
+
+      <Modal
+        title={pendingRemoval ? `Remove ${pendingRemoval.name}?` : "Remove"}
+        isOpen={pendingRemoval !== null}
+        onClose={() => setPendingRemoval(null)}
+      >
+        <p>
+          {pendingRemoval?.name} will be signed out and can no longer sign in. Their comments and
+          ticket history stay, shown without an author.
+        </p>
+        <div className="form-actions">
+          <button type="button" onClick={() => setPendingRemoval(null)}>
+            Keep
+          </button>
+          <button type="button" className="button--danger" onClick={() => void confirmRemoval()}>
+            Remove
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }
